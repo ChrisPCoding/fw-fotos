@@ -1,6 +1,6 @@
 {
-  "name": "FlammenwÃ¤chter Fotos",
-  "short_name": "FW Fotos",
+  "name": "BFI Scanner Check",
+  "short_name": "Scanner Check",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

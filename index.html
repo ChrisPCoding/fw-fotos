@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#1d4ed8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="FW Fotos">
+<meta name="apple-mobile-web-app-title" content="Scanner Check">
 <!-- nur im Web-Paket (Ordner web\) vorhanden; lokal geöffnet ohne Wirkung -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Flammenwächter Fotos</title>
+<title>BFI Scanner Check</title>
 <style>
 /* Handy-App zum Sammeln von Befunden und Fotos je Wächter-Besuch. Offline, eine Datei, keine Bibliotheken.
    Daten bleiben im Handy (IndexedDB); „Export“ erzeugt eine ZIP (fotos.json + Fotos) zum Teilen. */
@@ -55,6 +55,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{ outline:2px solid 
 .ptab{ width:100%; border-collapse:collapse; font-size:14px } .ptab td,.ptab th{ padding:3px 4px; border-bottom:1px solid var(--line); text-align:left }
 .ptab th{ color:var(--muted); font-weight:500 } .ptab input,.ptab select{ min-height:38px; padding:4px 6px; font-size:16px }
 .ptab td:first-child{ width:38% } .ptab tr.gruppe td{ font-weight:700; color:var(--ink-2); padding-top:12px; border-bottom:2px solid var(--line) }
+.hw{ border-top:1px solid var(--line); padding:8px 0 4px } .hw:first-of-type{ border-top:0 } .hwname{ font-weight:600; margin:2px 0 }
+.hw.geaendert .hwname{ color:var(--accent) } .chip.gross{ min-height:48px; min-width:64px; font-size:16px; padding:8px 14px; border-radius:12px }
 .logo{ display:inline-flex; align-items:center; background:#fff; border-radius:8px; padding:5px 8px; flex:none } .logo svg{ height:16px; width:auto; display:block }
 header h1 small{ font-weight:500; color:var(--muted) } .ptab tr.geaendert td:first-child{ font-weight:700; color:var(--accent) }
 .fuss{ position:fixed; left:0; right:0; bottom:0; z-index:5; background:var(--surface); border-top:1px solid var(--line); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px }
@@ -109,7 +111,7 @@ const EN = {
   'Pflichtangabe fehlt':'Required field missing', 'unvollständig':'incomplete',
   'Einträge ohne Unit oder Typ werden nicht exportiert – bitte ergänzen.':'entries without unit or type are not exported – please complete them.',
   'Neue Version geladen – App einmal schließen und neu öffnen.':'New version loaded – close and reopen the app once.',
-  'Reihenfolge':'Order', 'Lanze':'Lance', 'Faserverbindung':'Fiber connection', 'Auffälligkeiten':'Findings', 'Flammenwächter':'Flame scanner',
+  'Reihenfolge':'Order', 'Zuerst':'First', 'Was?':'What?', 'oder eigene Beschreibung':'or own description', 'z. B. Kühlluftanschluss':'e.g. cooling air connection', 'Lanze':'Lance', 'Faserverbindung':'Fiber connection', 'Auffälligkeiten':'Findings', 'Flammenwächter':'Flame scanner',
   'extrem verschmutzt':'extremely dirty', 'Kabel nicht dicht angeschlossen':'cable not sealed / not tight', 'Leckage':'leakage', 'Fitting nicht passend':'fitting does not match',
   'gebrochen':'broken', 'undicht':'leaking', 'Brennerzustand':'Burner state', 'Signal Flammenwächter':'Flame scanner signal', 'Flamme an':'Flame on', 'Flamme aus':'Flame off',
   'Hardware-Einstellungen':'Hardware settings', 'im Gerät, gelten für beide Kanäle':'in the device, apply to both channels', 'Software-Einstellungen (CFC-COM)':'Software settings (CFC-COM)',
@@ -145,13 +147,12 @@ const FOTO_KAT = ['Typenschild', 'Scanner gesamt', 'Lanze', 'Faserverbindung', '
 const AUFF = [['Flammenwächter', ['extrem verschmutzt', 'Kabel nicht dicht angeschlossen']], ['Lanze', ['Leckage', 'Fitting nicht passend']],
   ['Faserverbindung', ['gebrochen', 'undicht']]];
 // Parameter: [Schlüssel, Beschriftung, Auswahl (leer = Zahl), Anzeigetexte zur Auswahl]
-// Hardware (im Gerät, gilt für beide Kanäle): Hochpass DIP S1, Abschaltzeit J1–J3, Frequenzabgriff J4, Blende (nur IR)
+// Hardware (im Gerät, gilt für beide Kanäle): Hochpass DIP S1, Abschaltzeit J1–J3, Frequenzabgriff J4 – als große Knöpfe
 const PARAMS_HW = [['hp', 'Hochpass [Hz]', ['30', '60', '90', '120']],
   ['jHw', 'Abschaltzeit HW', ['1', '3', '5'], ['J1 = 1 s', 'J2 = 3 s', 'J3 = 5 s']],
-  ['j4', 'Jumper J4', ['2-3', '1-2'], ['2-3 = HP an', '1-2 = Bypass']],
-  ['blende', 'Blende (IR)', ['offen ', 'klein', 'mittel', 'groß']]];
+  ['j4', 'Jumper J4', ['2-3', '1-2'], ['2-3 = HP an', '1-2 = Bypass']]];
 // Software (CFC-COM, wie im Logkopf): je Parametersatz 1/2 (Kanal 1 ohne 24 V, Kanal 2 mit 24 V an Klemme 6) und gemeinsame Werte
-const SATZ = n => [[`gain${n}`, 'Verstärkung'], [`aEin${n}`, 'A EIN [mV]'], [`aAus${n}`, 'A AUS [mV]'], [`fEin${n}`, 'F EIN [Hz]'], [`fAus${n}`, 'F AUS [Hz]'],
+const SATZ = n => [[`aEin${n}`, 'A EIN [mV]'], [`aAus${n}`, 'A AUS [mV]'], [`fEin${n}`, 'F EIN [Hz]'], [`fAus${n}`, 'F AUS [Hz]'],
   [`dcEin${n}`, 'DC RAW EIN'], [`dcAus${n}`, 'DC RAW AUS'], [`einVerz${n}`, 'Einschaltverz. [s]']];
 const PARAMS_SW_GEMEINSAM = [['abschalt', 'Abschaltverz. Satz 1+2 [s]'], ['fBew', 'Frequenzbewertung', ['ein', 'aus']], ['dcBew', 'DC-RAW-Bewertung', ['ein', 'aus']],
   ['logik', 'Relaislogik', ['UND', 'ODER']], ['cwOben', 'Stromfenster oben'], ['cwUnten', 'Stromfenster unten'], ['stromRelais', 'Strom-Relais-Funktion', ['ein', 'aus']],
@@ -209,7 +210,7 @@ const aktiv = () => S.eintraege.find(e => e.id === S.aktiv);
 /* ===================== Darstellung ===================== */
 function urlsFrei(){ for (const u of S.urls) URL.revokeObjectURL(u); S.urls = []; }
 function zeichne(){
-  urlsFrei(); document.documentElement.lang = LANG; $('#knSprache').textContent = LANG === 'de' ? 'EN' : 'DE'; $('#kopf').innerHTML = `${t('Fotos')} <small>· ${t('Flammenwächter')}</small>`;
+  urlsFrei(); document.documentElement.lang = LANG; $('#knSprache').textContent = LANG === 'de' ? 'EN' : 'DE'; $('#kopf').textContent = 'Scanner Check';
   const app = $('#app'), y = window.scrollY;
   if (S.sicht === 'eintrag' && aktiv()) app.innerHTML = eintragHtml(aktiv());
   else if (S.sicht === 'einst') app.innerHTML = einstHtml();
@@ -241,7 +242,10 @@ function listeHtml(){
 }
 const chips = (feld, werte, aktivW, kl = '', lbl = w => w) => werte.map(w => `<button class="chip ${kl}" data-setze="${feld}" data-wert="${esc(w)}" aria-pressed="${String(aktivW) === String(w)}">${esc(lbl(w))}</button>`).join('');
 const dreiwert = (feld, v) => [['true', 'an'], ['false', 'aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="${feld}" data-wert="${w}" aria-pressed="${String(v ?? null) === w}">${t(l)}</button>`).join('');
-const naechsteKat = e => FOTO_KAT.find(k => k !== 'Sonstiges' && !(e.fotos || []).some(f => f.kat === k)) || 'Sonstiges';
+// erst Typenschild und Scanner gesamt fest, danach frei: gewählter Vorschlag (S.fotoWahl) oder eigene Beschreibung (S.fotoText)
+const PFLICHT_FOTOS = ['Typenschild', 'Scanner gesamt'];
+const pflichtFotoFehlt = e => PFLICHT_FOTOS.find(k => !(e.fotos || []).some(f => f.kat === k));
+const naechsteKat = e => pflichtFotoFehlt(e) || S.fotoWahl || 'Sonstiges';
 const geaendertP = p => p && ((p.vor ?? '') !== '' || (p.nach ?? '') !== '');
 function eintragHtml(e){
   const cf = e.typ === 'CF', k = kurzname(e), m = muehle(e), z = zustandVon(e), nk = naechsteKat(e);
@@ -255,14 +259,15 @@ function eintragHtml(e){
   return `<div class="karte"><h2>${t('Wächter')}</h2>
       <div class="kurz">${esc(k || '–')} ${m ? `<small>${t('Mühle')} ${m}</small>` : ''}</div>
       <div class="zeile${S.pflichtZeigen && !e.unit ? ' fehlt' : ''}"><span class="lbl">${t('Unit')} *</span>${chips('unit', UNITS, e.unit)}</div>
-      <div class="zeile${S.pflichtZeigen && !e.typ ? ' fehlt' : ''}"><span class="lbl">${t('Typ')} *</span>${chips('typ', ['C', 'O', 'CF'], e.typ, '', w => w === 'C' ? 'C · ' + t('Kohle') : w === 'O' ? 'O · ' + t('Öl') : 'CF · ' + t('Gesamtflamme'))}</div>
+      <div class="zeile${S.pflichtZeigen && !e.typ ? ' fehlt' : ''}"><span class="lbl">${t('Typ')} *</span>${chips('typ', ['C', 'O', 'CF'], e.typ, '', w => w === 'C' ? t('Kohle') + ' · IR' : w === 'O' ? t('Öl') + ' · UV' : 'CF · IR')}</div>
       <div class="zeile"><span class="lbl">${t('Ebene')}</span>${chips('ebene', cf ? CF_EBENEN : EBENEN, e.ebene)}</div>
       <div class="zeile"><span class="lbl">${t('Position')}</span>${chips('position', cf ? CF_POS : POSITIONEN, e.position)}</div>
-      <div class="zeile"><span class="lbl">${t('Sensor')}</span>${chips('sensor', ['IR', 'UV'], e.sensor)}</div>
       <label class="feld"><span>${t('Zeit')}</span><input type="datetime-local" data-feld="zeit" value="${esc(e.zeit)}"></label></div>
     <div class="karte"><h2>${t('Fotos')} (${(e.fotos || []).length})</h2>
-      <p class="hinweis">${t('Reihenfolge')}: ${FOTO_KAT.map(c => (e.fotos || []).some(f => f.kat === c) ? `<s>${esc(t(c))}</s>` : esc(t(c))).join(' → ')}</p>
-      <div class="zeile"><label class="btn primaer" style="flex:1;text-align:center">📷 ${esc(t(nk))}<input type="file" accept="image/*" capture="environment" data-fotos hidden></label>
+      ${pflichtFotoFehlt(e) ? `<p class="hinweis">${t('Zuerst')}: ${PFLICHT_FOTOS.map(c => (e.fotos || []).some(f => f.kat === c) ? `<s>${esc(t(c))}</s>` : esc(t(c))).join(' → ')}</p>`
+        : `<div class="zeile"><span class="lbl">${t('Was?')}</span>${FOTO_KAT.slice(2).map(c => `<button class="chip" data-fwahl="${esc(c)}" aria-pressed="${S.fotoWahl === c}">${esc(t(c))}</button>`).join('')}</div>
+        <label class="feld"><span>${t('oder eigene Beschreibung')}</span><input type="text" id="fotoText" value="${esc(S.fotoText || '')}" placeholder="${t('z. B. Kühlluftanschluss')}"></label>`}
+      <div class="zeile"><label class="btn primaer" style="flex:1;text-align:center">📷 ${esc(pflichtFotoFehlt(e) ? t(nk) : (S.fotoText || t(nk)))}<input type="file" accept="image/*" capture="environment" data-fotos hidden></label>
         <label class="btn" style="flex:1;text-align:center">${t('Aus Galerie')}<input type="file" accept="image/*" multiple data-fotos hidden></label></div>
       <div class="fotos">${(e.fotos || []).map(f => `<div class="foto"><img data-fid="${esc(f.id)}" alt="${esc(t(f.kat || 'Foto'))}">
         <div class="fu"><select data-fkat="${esc(f.id)}" aria-label="${t('Kategorie')}">${[...new Set([...FOTO_KAT, f.kat].filter(Boolean))].map(c => `<option value="${esc(c)}"${f.kat === c ? ' selected' : ''}>${esc(t(c))}</option>`).join('')}</select>
@@ -278,9 +283,11 @@ function eintragHtml(e){
       <div class="zeile"><span class="lbl">${t('Signal Flammenwächter')}</span>${[['true', 'Flamme an'], ['false', 'Flamme aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="signal" data-wert="${w}" aria-pressed="${String(e.signal ?? null) === w}">${t(l)}</button>`).join('')}</div></div>
     <div class="karte">
       <label class="feld"><span>${t('Notiz')}</span><textarea data-feld="notiz">${esc(e.notiz || '')}</textarea></label>
-      <label class="feld"><span>${t('Logdatei (Name)')}</span><input type="text" data-feld="logdatei" value="${esc(e.logdatei || '')}" placeholder="z. B. u1-11 coal"></label></div>
+    </div>
     <div class="karte"><h2>${t('Hardware-Einstellungen')} <small class="hinweis">(${t('im Gerät, gelten für beide Kanäle')})</small></h2>
-      <table class="ptab">${kopf}<tbody>${PARAMS_HW.map(pZeile).join('')}</tbody></table></div>
+      ${PARAMS_HW.map(([key, lbl, opt, anz]) => { const p = (e.params || {})[key] || {};
+        return `<div class="hw${geaendertP(p) ? ' geaendert' : ''}"><div class="hwname">${t(lbl)}</div>${['vor', 'nach'].map(s => `<div class="zeile"><span class="lbl">${t(s === 'vor' ? 'vorher' : 'nachher')}</span>${opt.map((o, i) =>
+          `<button class="chip gross" data-hw="${key}" data-seite="${s}" data-wert="${esc(o)}" aria-pressed="${p[s] === o}">${esc(t(anz ? anz[i] : o))}</button>`).join('')}</div>`).join('')}</div>`; }).join('')}</div>
     <div class="karte"><details${anzSw ? ' open' : ''}><summary>${t('Software-Einstellungen (CFC-COM)')}${anzSw ? ` (${anzSw} ${t('geändert')})` : ''}</summary>
       <table class="ptab">${kopf}<tbody>
         <tr class="gruppe"><td colspan="3">${t('Satz 1 (Kanal 1, ohne 24 V)')}</td></tr>${SATZ(1).map(pZeile).join('')}
@@ -311,14 +318,18 @@ function binden(){
   const app = $('#app');
   document.querySelectorAll('[data-akt]').forEach(b => b.onclick = () => aktion(b.dataset.akt));
   app.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; zeichne(); });
-  app.querySelectorAll('[data-oeffnen]').forEach(b => b.onclick = () => { S.aktiv = b.dataset.oeffnen; S.sicht = 'eintrag'; S.pflichtZeigen = pflichtFehlt(aktiv() || {}).length > 0; window.scrollTo(0, 0); zeichne(); });
+  app.querySelectorAll('[data-oeffnen]').forEach(b => b.onclick = () => { S.aktiv = b.dataset.oeffnen; S.sicht = 'eintrag'; S.fotoWahl = null; S.fotoText = ''; S.pflichtZeigen = pflichtFehlt(aktiv() || {}).length > 0; window.scrollTo(0, 0); zeichne(); });
   const e = aktiv();
   if (S.sicht === 'eintrag' && e){
     app.querySelectorAll('[data-setze]').forEach(b => b.onclick = () => { const f = b.dataset.setze, w = b.dataset.wert; e[f] = e[f] === w && f === 'mStatus' ? '' : w;
-      if (f === 'typ'){ e.sensor = w === 'O' ? 'UV' : 'IR'; // Vorgabe, änderbar (Öl-Wächter teils IR)
+      if (f === 'typ'){ e.sensor = w === 'O' ? 'UV' : 'IR'; // fest: Kohle und Gesamtflamme = IR, Öl = UV
         const eb = w === 'CF' ? CF_EBENEN : EBENEN, po = w === 'CF' ? CF_POS : POSITIONEN; if (!eb.includes(e.ebene)) e.ebene = ''; if (!po.includes(e.position)) e.position = ''; }
       speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-drei]').forEach(b => b.onclick = () => { e[b.dataset.drei] = JSON.parse(b.dataset.wert); speichernBald(e); zeichne(); });
+    app.querySelectorAll('[data-hw]').forEach(b => b.onclick = () => { e.params = e.params || {}; const k = b.dataset.hw, p = e.params[k] = e.params[k] || {}, s = b.dataset.seite;
+      p[s] = p[s] === b.dataset.wert ? '' : b.dataset.wert; if (!geaendertP(p)) delete e.params[k]; speichernBald(e); zeichne(); }); // nochmal tippen = abwählen
+    app.querySelectorAll('[data-fwahl]').forEach(b => b.onclick = () => { S.fotoWahl = S.fotoWahl === b.dataset.fwahl ? null : b.dataset.fwahl; zeichne(); });
+    const ft = $('#fotoText', app); if (ft) ft.oninput = () => { S.fotoText = ft.value; const l = app.querySelector('label.btn.primaer'); if (l && l.firstChild) l.firstChild.textContent = '📷 ' + (ft.value || t(naechsteKat(e))); };
     app.querySelectorAll('[data-auff]').forEach(b => b.onclick = () => { const l = new Set(e.auff || []), w = b.dataset.auff; l.has(w) ? l.delete(w) : l.add(w); e.auff = [...l]; speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-multi]').forEach(b => b.onclick = () => { const f = b.dataset.multi, w = b.dataset.wert, l = new Set(e[f] || []); l.has(w) ? l.delete(w) : l.add(w); e[f] = [...l]; speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-feld]').forEach(el => el.oninput = () => { e[el.dataset.feld] = el.value; speichernBald(e); });
@@ -343,7 +354,7 @@ async function aktion(a){
     const jetzt = new Date().toISOString(), letzte = S.eintraege[0];
     const e = { id:neueId('E'), person:PERSON, geraet:GERAET, erstellt:jetzt, geaendert:jetzt, exportiert:null, zeit:jetztLokal(), tzMin:-new Date().getTimezoneOffset(),
       unit:letzte?.unit || '', ebene:letzte?.ebene || '', position:'', typ:'', sensor:'', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{} };
-    S.eintraege.unshift(e); await speichernJetzt(e); S.aktiv = e.id; S.sicht = 'eintrag'; window.scrollTo(0, 0); return zeichne(); }
+    S.fotoWahl = null; S.fotoText = ''; S.eintraege.unshift(e); await speichernJetzt(e); S.aktiv = e.id; S.sicht = 'eintrag'; window.scrollTo(0, 0); return zeichne(); }
   if (a === 'zurueck' || a === 'fertig'){ const e = aktiv();
     if (e && S.sicht === 'eintrag'){ const fehlt = pflichtFehlt(e);
       if (fehlt.length && eintragLeer(e)){ await dbWeg('eintraege', e.id); await laden(); S.sicht = 'liste'; S.pflichtZeigen = false; window.scrollTo(0, 0); return zeichne(); } // leer: verwerfen
@@ -384,7 +395,9 @@ async function fotosDazu(e, files){
   for (const file of files){ const id = neueId('F'), v = await verkleinern(file);
     const aufgenommen = file.lastModified ? new Date(file.lastModified).toISOString() : new Date().toISOString();
     await dbPut('fotos', { id, eintrag:e.id, daten:v.daten, typ:v.typ });
-    (e.fotos = e.fotos || []).push({ id, kat:naechsteKat(e), text:'', aufgenommen, w:v.w, h:v.h, bytes:v.daten.byteLength }); }
+    const frei = !pflichtFotoFehlt(e);
+    (e.fotos = e.fotos || []).push({ id, kat:naechsteKat(e), text: frei ? (S.fotoText || '') : '', aufgenommen, w:v.w, h:v.h, bytes:v.daten.byteLength }); }
+  if (!pflichtFotoFehlt(e)){ S.fotoText = ''; } // Beschreibung gilt nur für dieses Foto, gewählter Vorschlag bleibt
   await speichernJetzt(Object.assign(e, { geaendert:new Date().toISOString() })); zeichne();
 }
 
