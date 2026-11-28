@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FW Fotos">
+<!-- nur im Web-Paket (Ordner web\) vorhanden; lokal geöffnet ohne Wirkung -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Flammenwächter Fotos</title>
+<style>
+/* Handy-App zum Sammeln von Befunden und Fotos je Wächter-Besuch. Offline, eine Datei, keine Bibliotheken.
+   Daten bleiben im Handy (IndexedDB); „Export“ erzeugt eine ZIP (fotos.json + Fotos) zum Teilen. */
+:root{ --bg:#f4f5f7; --surface:#fff; --ink:#111827; --ink-2:#4b5563; --muted:#6b7280; --line:#d9dce1; --accent:#1d4ed8; --accent-ink:#fff;
+  --good:#15803d; --warn:#b45309; --crit:#b91c1c; --chip:#eef1f6; --chip-on:#dbe6ff; --coal:#c2410c; --oil:#1d4ed8; }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --bg:#0f1115; --surface:#181b21; --ink:#e7e9ee; --ink-2:#b4bac5; --muted:#8a919d; --line:#2c313a;
+  --accent:#5b8cff; --accent-ink:#0b1020; --good:#4ade80; --warn:#fbbf24; --crit:#f87171; --chip:#232831; --chip-on:#22345c; --coal:#fb923c; --oil:#7aa2ff; } }
+:root[data-theme="dark"]{ --bg:#0f1115; --surface:#181b21; --ink:#e7e9ee; --ink-2:#b4bac5; --muted:#8a919d; --line:#2c313a;
+  --accent:#5b8cff; --accent-ink:#0b1020; --good:#4ade80; --warn:#fbbf24; --crit:#f87171; --chip:#232831; --chip-on:#22345c; --coal:#fb923c; --oil:#7aa2ff; }
+*{ box-sizing:border-box }
+html,body{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; -webkit-text-size-adjust:100% }
+body{ padding-bottom:calc(84px + env(safe-area-inset-bottom)) }
+header{ position:sticky; top:0; z-index:5; background:var(--surface); border-bottom:1px solid var(--line); padding:calc(8px + env(safe-area-inset-top)) 16px 8px; display:flex; align-items:center; gap:10px }
+header h1{ font-size:17px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+main{ padding:12px 16px; max-width:720px; margin:0 auto }
+.karte{ background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px; margin:0 0 12px }
+.karte h2{ font-size:15px; margin:0 0 8px; color:var(--ink-2); font-weight:600 }
+.zeile{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0 }
+.lbl{ font-size:13px; color:var(--muted); min-width:72px }
+button{ font:inherit; color:inherit; cursor:pointer }
+.btn{ min-height:44px; padding:8px 14px; border-radius:10px; border:1px solid var(--line); background:var(--surface) }
+.btn.primaer{ background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600 }
+.btn.gefahr{ color:var(--crit); border-color:var(--crit) }
+.btn.klein{ min-height:36px; padding:4px 10px; font-size:14px }
+.btn.voll{ width:100% }
+.chip{ min-height:40px; min-width:40px; padding:6px 12px; border-radius:20px; border:1px solid var(--line); background:var(--chip); font-size:15px }
+.chip[aria-pressed="true"]{ background:var(--chip-on); border-color:var(--accent); color:var(--ink); font-weight:600 }
+.chip.c[aria-pressed="true"]{ border-color:var(--coal) } .chip.o[aria-pressed="true"]{ border-color:var(--oil) }
+input,select,textarea{ font:inherit; font-size:16px; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-height:44px; width:100% }
+textarea{ min-height:72px; resize:vertical }
+input:focus,select:focus,textarea:focus,button:focus-visible{ outline:2px solid var(--accent); outline-offset:1px }
+.feld{ margin:8px 0 } .feld > span{ display:block; font-size:13px; color:var(--muted); margin-bottom:3px }
+.liste .eintrag{ display:flex; gap:10px; align-items:center; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); margin:0 0 8px; width:100%; text-align:left }
+.eintrag .name{ font-weight:700; font-size:16px } .eintrag .meta{ font-size:13px; color:var(--muted) }
+.eintrag .txt{ flex:1; min-width:0 } .eintrag .txt div{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.punkt{ width:10px; height:10px; border-radius:50%; background:var(--warn); flex:none } .punkt.ok{ background:var(--good) }
+.kurz{ font-size:20px; font-weight:700; margin:4px 0 } .kurz small{ font-size:14px; color:var(--muted); font-weight:400 }
+.fotos{ display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px }
+.foto{ border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--chip) }
+.foto img{ display:block; width:100%; height:120px; object-fit:cover; background:#0003 }
+.foto .fu{ padding:6px; display:flex; flex-direction:column; gap:4px } .foto select,.foto input{ min-height:36px; padding:4px 6px; font-size:14px }
+.ptab{ width:100%; border-collapse:collapse; font-size:14px } .ptab td,.ptab th{ padding:3px 4px; border-bottom:1px solid var(--line); text-align:left }
+.ptab th{ color:var(--muted); font-weight:500 } .ptab input,.ptab select{ min-height:38px; padding:4px 6px; font-size:16px }
+.ptab td:first-child{ width:38% } .ptab tr.geaendert td:first-child{ font-weight:700; color:var(--accent) }
+.fuss{ position:fixed; left:0; right:0; bottom:0; z-index:5; background:var(--surface); border-top:1px solid var(--line); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px }
+.fuss .btn{ flex:1 }
+.hinweis{ font-size:13px; color:var(--muted) } .warnung{ background:#fde68a33; border:1px solid var(--warn); border-radius:10px; padding:10px; font-size:14px; margin:0 0 12px }
+details summary{ cursor:pointer; min-height:36px; display:flex; align-items:center; font-weight:600; color:var(--ink-2) }
+.zustand{ font-weight:700 }
+.zeile.fehlt{ outline:2px solid var(--crit); outline-offset:3px; border-radius:8px } .zeile.fehlt .lbl{ color:var(--crit); font-weight:700 }
+.rot{ color:var(--crit); font-weight:600 } .leer{ color:var(--muted); text-align:center; padding:24px 0 }
+.toast{ position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 14px; border-radius:20px; font-size:14px; z-index:9; opacity:0; transition:opacity .2s; pointer-events:none }
+.toast.an{ opacity:1 }
+.dialog{ position:fixed; inset:0; z-index:10; background:#0008; display:flex; align-items:flex-end; justify-content:center; padding:16px 16px calc(16px + env(safe-area-inset-bottom)) }
+.dialog .karte{ width:100%; max-width:520px; margin:0 }
+</style>
+</head>
+<body>
+<header><h1 id="kopf">Flammenwächter Fotos</h1><button class="btn klein" id="knSprache" aria-label="Sprache">EN</button><button class="btn klein" id="knEinst" aria-label="Einstellungen">⚙</button></header>
+<main id="app"></main>
+<div class="fuss" id="fuss"></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+'use strict';
+/* ===================== Sprache ===================== */
+const EN = {
+  'Flammenwächter Fotos':'Flame scanner photos', 'Neuer Eintrag':'New entry', 'Export':'Export', 'Einträge':'entries', 'Fotos':'Photos', 'Foto':'photo',
+  'noch nicht exportiert':'not exported yet', 'alle exportiert':'all exported', 'Noch keine Einträge. Mit „Neuer Eintrag“ beginnen.':'No entries yet. Start with “New entry”.',
+  'Wächter':'Scanner', 'Unit':'Unit', 'Ebene':'Elevation', 'Position':'Position', 'Typ':'Type', 'Sensor':'Sensor', 'Kohle':'Coal', 'Öl':'Oil', 'Gesamtflamme':'Common flame',
+  'Mühle':'Mill', 'Zeit':'Time', 'Anlagenzustand am Brenner':'Plant state at the burner', 'Kohle eigener Brenner':'Coal own burner', 'Öl eigene Lanze':'Oil own gun',
+  'an':'on', 'aus':'off', 'unbekannt':'unknown', 'Last':'Load', 'Zustand':'State', 'alles aus (Nachbarn an)':'all off (neighbours on)', 'nur Öl':'oil only', 'Öl + Kohle':'oil + coal', 'nur Kohle':'coal only',
+  'Foto aufnehmen':'Take photo', 'Aus Galerie':'From gallery', 'Wächter vorher':'Scanner before', 'Wächter nachher':'Scanner after',
+  'i. O.':'OK', 'verschmutzt':'dirty', 'Linse beschädigt':'lens damaged', 'Visierung prüfen':'check sighting', 'Spülluft schwach/fehlt':'purge air weak/missing', 'Kabel/Stecker':'cable/plug',
+  'Gerät defekt':'device faulty', 'übersteuert':'saturated', 'Fremdlicht':'foreign light', 'gereinigt':'cleaned', 'neu ausgerichtet':'realigned', 'getauscht':'replaced',
+  'Parameter vorher → nachher':'Parameters before → after', 'Parameter':'Parameter', 'vorher':'before', 'nachher':'after', 'Befund':'Finding', 'Maßnahme':'Action', 'Notiz':'Note',
+  'offen':'open', 'erledigt':'done', 'Kunde':'customer', 'Logdatei (Name)':'Log file (name)', 'Löschen':'Delete', 'Zurück':'Back', 'Fertig':'Done',
+  'Eintrag löschen? Die Fotos werden mit gelöscht.':'Delete entry? Its photos are deleted too.', 'Foto löschen?':'Delete photo?',
+  'Einstellungen':'Settings', 'Ihr Name (steht in jedem Eintrag)':'Your name (stored in every entry)', 'Gerätekennung':'Device ID', 'Speicher':'Storage',
+  'Daten bleiben nur auf diesem Handy, bis sie exportiert werden.':'Data stays on this phone only until exported.', 'nur neue und geänderte':'new and changed only', 'alles':'everything',
+  'Alle Daten auf diesem Handy löschen':'Delete all data on this phone', 'Wirklich ALLE Einträge und Fotos auf diesem Handy löschen? Vorher exportieren.':'Really delete ALL entries and photos on this phone? Export first.',
+  'Bitte zuerst Ihren Namen eintragen.':'Please enter your name first.', 'Nichts Neues zu exportieren.':'Nothing new to export.', 'Export erstellt':'Export created',
+  'Gespeichert':'Saved', 'Speicher des Browsers nicht verfügbar – Daten gehen beim Schließen verloren. Bitte nach jedem Eintrag exportieren.':'Browser storage unavailable – data is lost when the page is closed. Please export after every entry.',
+  'Kategorie':'Category', 'Beschriftung':'Caption', 'Scanner gesamt':'Scanner overall', 'Typenschild':'Name plate', 'Linse/Optik':'Lens/optics', 'Sichtrohr/Spülluft':'Sight tube/purge air',
+  'DIP/Jumper':'DIP/jumper', 'Software-Parameter':'Software parameters', 'DCS-Bild':'DCS screen', 'Brenner/Flamme':'Burner/flame', 'Sonstiges':'Other',
+  'Verstärkung':'Gain', 'A EIN [mV]':'A ON [mV]', 'A AUS [mV]':'A OFF [mV]', 'F EIN [Hz]':'F ON [Hz]', 'F AUS [Hz]':'F OFF [Hz]', 'Abschaltverz. SW [s]':'Switch-off delay SW [s]',
+  'Hochpass [Hz]':'High-pass [Hz]', 'J1–3 Abschaltzeit HW [s]':'J1–3 switch-off time HW [s]', 'J4 Frequenzabgriff':'J4 frequency tap', 'Blende':'Aperture', 'Kanal aktiv':'Active channel',
+  'Stromfenster oben':'Current window upper', 'Stromfenster unten':'Current window lower', 'Frequenzbewertung':'Frequency evaluation', 'Standard (2-3)':'standard (2-3)', 'Bypass (1-2)':'bypass (1-2)',
+  'offen ':'open ', 'klein':'small', 'mittel':'medium', 'groß':'large', 'ein':'on',
+  'Beim Export werden Fotos und Angaben als eine ZIP-Datei geteilt (WhatsApp, Mail, OneDrive …).':'Export shares photos and data as one ZIP file (WhatsApp, mail, OneDrive …).',
+  'Exportieren':'Export', 'Was':'What', 'geändert':'changed', 'Eintrag':'Entry', 'ohne Wächter':'no scanner', 'Fotos werden verkleinert …':'Resizing photos …',
+  'Speicher dauerhaft':'Storage persistent', 'Speicher kann vom Browser geleert werden':'Storage may be cleared by the browser', 'belegt':'used',
+  'Datei wurde heruntergeladen. Bitte aus „Downloads“ bzw. „Dateien“ weitergeben.':'File was downloaded. Please share it from “Downloads” / “Files”.',
+  'Wächter unvollständig (Unit, Typ, Ebene, Position) – der Eintrag lässt sich so keinem Wächter zuordnen. Trotzdem zurück?':'Scanner incomplete (unit, type, elevation, position) – the entry cannot be assigned to a scanner. Go back anyway?',
+  'Pflichtangabe fehlt':'Required field missing', 'unvollständig':'incomplete',
+  'Einträge ohne Unit oder Typ werden nicht exportiert – bitte ergänzen.':'entries without unit or type are not exported – please complete them.',
+  'Neue Version geladen – App einmal schließen und neu öffnen.':'New version loaded – close and reopen the app once.',
+  'Teilen':'Share', 'Herunterladen':'Download', 'Abbrechen':'Cancel', 'Teilen nicht möglich – bitte „Herunterladen“.':'Sharing not possible – please use “Download”.',
+  'Import (Export eines anderen Handys)':'Import (export from another phone)', 'importiert':'imported', 'Ungültige Datei':'Invalid file', 'Filter':'Filter', 'alle':'all'
+};
+let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
+try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
+const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
+const $ = (s, el = document) => el.querySelector(s);
+
+/* ===================== Anlage (Positionen, Mühlen) ===================== */
+const UNITS = ['U1', 'U2', 'U3'], EBENEN = ['1', '2', '3', '4', '5'], POSITIONEN = ['1', '2', '3', '4', '5', '6', '7', '8'];
+const CF_EBENEN = ['1.5', '2.5', '3.5', '4.5', '5.5'], CF_POS = ['1', '2', '3', '4'];
+// Mühle je Ebene und Positionsgruppe (Positionen 1–4 / 5–8)
+const MUEHLEN = { '1':['C', 'H'], '2':['B', 'J'], '3':['D', 'G'], '4':['A', 'K'], '5':['E', 'F'] };
+const muehle = e => e.typ === 'CF' || !e.ebene || !e.position ? '' : (MUEHLEN[e.ebene] || [])[+e.position <= 4 ? 0 : 1] || '';
+function kurzname(e){
+  if (!e.unit || !e.ebene || !e.position || !e.typ) return '';
+  return e.typ === 'CF' ? `${e.unit}-CF-${e.ebene}${e.position}` : `${e.unit}-${e.ebene}${e.position}-${e.typ}`;
+}
+const ZUSTAENDE = { A:'alles aus (Nachbarn an)', B:'nur Öl', C:'Öl + Kohle', D:'nur Kohle' };
+function zustandVon(e){ const k = e.kohle, o = e.oel; if (k == null || o == null) return ''; return k ? (o ? 'C' : 'D') : (o ? 'B' : 'A'); }
+const W_CHIPS = ['i. O.', 'verschmutzt', 'Linse beschädigt', 'Visierung prüfen', 'Spülluft schwach/fehlt', 'Kabel/Stecker', 'Gerät defekt', 'übersteuert', 'Fremdlicht'];
+const W_CHIPS_NACH = ['i. O.', 'gereinigt', 'neu ausgerichtet', 'getauscht', 'verschmutzt', 'Visierung prüfen', 'Gerät defekt', 'übersteuert', 'Fremdlicht'];
+const FOTO_KAT = ['Scanner gesamt', 'Typenschild', 'Linse/Optik', 'Sichtrohr/Spülluft', 'DIP/Jumper', 'Software-Parameter', 'DCS-Bild', 'Brenner/Flamme', 'Sonstiges'];
+// Parameter: [Schlüssel, Beschriftung, Auswahl (leer = Zahl)]
+const PARAMS = [['gain', 'Verstärkung'], ['aEin', 'A EIN [mV]'], ['aAus', 'A AUS [mV]'], ['fEin', 'F EIN [Hz]'], ['fAus', 'F AUS [Hz]'],
+  ['fBew', 'Frequenzbewertung', ['ein', 'aus']], ['abschaltSw', 'Abschaltverz. SW [s]'], ['hp', 'Hochpass [Hz]', ['30', '60', '90', '120']],
+  ['jHw', 'J1–3 Abschaltzeit HW [s]', ['1', '3', '5']], ['j4', 'J4 Frequenzabgriff', ['Standard (2-3)', 'Bypass (1-2)']],
+  ['blende', 'Blende', ['offen ', 'klein', 'mittel', 'groß']], ['kanal', 'Kanal aktiv', ['1', '2']], ['cwOben', 'Stromfenster oben'], ['cwUnten', 'Stromfenster unten']];
+
+/* ===================== Speicher (IndexedDB, sonst Arbeitsspeicher) ===================== */
+const DB = { db:null, fallback:false, mem:{ eintraege:new Map(), fotos:new Map() } };
+function dbOeffnen(){
+  return new Promise(res => {
+    let fertig = false; const ende = ok => { if (fertig) return; fertig = true; if (!ok) DB.fallback = true; res(); };
+    setTimeout(() => ende(false), 2500); // manche Umgebungen antworten nie
+    try { const r = indexedDB.open('fwl-fotos', 1);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('eintraege')) d.createObjectStore('eintraege', { keyPath:'id' }); if (!d.objectStoreNames.contains('fotos')) d.createObjectStore('fotos', { keyPath:'id' }); };
+      r.onsuccess = () => { DB.db = r.result; // Probelesen: antwortet der Speicher wirklich?
+        try { const q = DB.db.transaction('eintraege', 'readonly').objectStore('eintraege').count(); q.onsuccess = () => ende(true); q.onerror = () => ende(false); } catch(e){ ende(false); } };
+      r.onerror = () => ende(false); r.onblocked = () => ende(false);
+    } catch(e){ ende(false); }
+  });
+}
+function tx(store, art, fn){
+  if (DB.fallback) return Promise.resolve(fn(null));
+  return new Promise((res, rej) => { const x = DB.db.transaction(store, art), s = x.objectStore(store); let erg; const r = fn(s); if (r && 'onsuccess' in r) r.onsuccess = () => { erg = r.result; };
+    x.oncomplete = () => res(erg); x.onerror = () => rej(x.error); x.onabort = () => rej(x.error); });
+}
+const dbAlle = store => DB.fallback ? Promise.resolve([...DB.mem[store].values()]) : tx(store, 'readonly', s => s.getAll());
+const dbHol = (store, id) => DB.fallback ? Promise.resolve(DB.mem[store].get(id)) : tx(store, 'readonly', s => s.get(id));
+const dbPut = (store, obj) => DB.fallback ? Promise.resolve(DB.mem[store].set(obj.id, obj)) : tx(store, 'readwrite', s => s.put(obj));
+const dbWeg = (store, id) => DB.fallback ? Promise.resolve(DB.mem[store].delete(id)) : tx(store, 'readwrite', s => s.delete(id));
+
+/* ===================== Zustand ===================== */
+const S = { sicht:'liste', aktiv:null, eintraege:[], filter:'', exportModus:'neu', urls:[] };
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } };
+let PERSON = ls('fwf-person') || '';
+let GERAET = ls('fwf-geraet'); if (!GERAET){ GERAET = Math.random().toString(36).slice(2, 6).toUpperCase(); ls('fwf-geraet', GERAET); }
+const jetztLokal = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const neueId = p => `${p}-${GERAET}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+const zeitText = z => z ? z.replace('T', ' ') : '';
+function toast(txt){ const el = $('#toast'); el.textContent = txt; el.classList.add('an'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('an'), 1800); }
+const istNeu = e => !e.exportiert || e.geaendert > e.exportiert;
+const pflichtFehlt = e => [!e.unit && 'Unit', !e.typ && 'Typ'].filter(Boolean); // Pflichtfelder je Eintrag
+const eintragLeer = e => !(e.fotos || []).length && !e.befund && !e.massnahme && !e.notiz && !e.logdatei && !Object.keys(e.params || {}).length && !(e.wVor || []).length && !(e.wNach || []).length;
+
+async function laden(){ S.eintraege = (await dbAlle('eintraege')).sort((a, b) => (b.zeit || '').localeCompare(a.zeit || '') || b.erstellt.localeCompare(a.erstellt)); }
+let speichernT = null;
+function speichernBald(e){ e.geaendert = new Date().toISOString(); clearTimeout(speichernT); speichernT = setTimeout(() => dbPut('eintraege', e), 300); }
+async function speichernJetzt(e){ clearTimeout(speichernT); e.geaendert = e.geaendert || new Date().toISOString(); await dbPut('eintraege', e); }
+const aktiv = () => S.eintraege.find(e => e.id === S.aktiv);
+
+/* ===================== Darstellung ===================== */
+function urlsFrei(){ for (const u of S.urls) URL.revokeObjectURL(u); S.urls = []; }
+function zeichne(){
+  urlsFrei(); document.documentElement.lang = LANG; $('#knSprache').textContent = LANG === 'de' ? 'EN' : 'DE'; $('#kopf').textContent = t('Flammenwächter Fotos');
+  const app = $('#app'), y = window.scrollY;
+  if (S.sicht === 'eintrag' && aktiv()) app.innerHTML = eintragHtml(aktiv());
+  else if (S.sicht === 'einst') app.innerHTML = einstHtml();
+  else { S.sicht = 'liste'; app.innerHTML = listeHtml(); }
+  $('#fuss').innerHTML = fussHtml();
+  binden(); if (S.sicht === 'eintrag') { window.scrollTo(0, y); thumbsLaden(); }
+}
+function fussHtml(){
+  if (S.sicht === 'eintrag') return `<button class="btn" data-akt="zurueck">‹ ${t('Zurück')}</button><button class="btn primaer" data-akt="fertig">${t('Fertig')}</button>`;
+  if (S.sicht === 'einst') return `<button class="btn primaer" data-akt="zurueck">‹ ${t('Zurück')}</button>`;
+  const neu = S.eintraege.filter(istNeu).length;
+  return `<button class="btn primaer" data-akt="neu">+ ${t('Neuer Eintrag')}</button><button class="btn" data-akt="export">${t('Export')}${neu ? ` (${neu})` : ''}</button>`;
+}
+function listeHtml(){
+  const warn = DB.fallback ? `<div class="warnung">${t('Speicher des Browsers nicht verfügbar – Daten gehen beim Schließen verloren. Bitte nach jedem Eintrag exportieren.')}</div>` : '';
+  const ohneName = !PERSON ? `<div class="warnung">${t('Bitte zuerst Ihren Namen eintragen.')} <button class="btn klein" data-akt="einst">⚙ ${t('Einstellungen')}</button></div>` : '';
+  const liste = S.eintraege.filter(e => !S.filter || e.unit === S.filter), neu = S.eintraege.filter(istNeu).length, nf = S.eintraege.reduce((s, e) => s + (e.fotos || []).length, 0);
+  return `${warn}${ohneName}
+    <div class="zeile"><span class="hinweis" style="flex:1">${S.eintraege.length} ${t('Einträge')} · ${nf} ${t('Fotos')} · ${neu ? `${neu} ${t('noch nicht exportiert')}` : t('alle exportiert')}</span></div>
+    <div class="zeile" role="group" aria-label="${t('Filter')}">${['', ...UNITS].map(u => `<button class="chip" data-filter="${u}" aria-pressed="${S.filter === u}">${u || t('alle')}</button>`).join('')}</div>
+    <div class="liste">${liste.map(e => { const k = kurzname(e), z = zustandVon(e), m = muehle(e);
+      return `<button class="eintrag" data-oeffnen="${esc(e.id)}"><span class="punkt${istNeu(e) ? '' : ' ok'}" title="${istNeu(e) ? t('noch nicht exportiert') : t('alle exportiert')}"></span>
+        <span class="txt"><div class="name">${esc(k || t('ohne Wächter'))}${m ? ` <small class="hinweis">${t('Mühle')} ${m}</small>` : ''}${z ? ` <small class="hinweis">· ${z}</small>` : ''}</div>
+        <div class="meta">${pflichtFehlt(e).length ? `<span class="rot">${t('unvollständig')}</span> · ` : ''}${esc(zeitText(e.zeit))} · ${(e.fotos || []).length} ${t('Fotos')} · ${esc(e.person)}</div>
+        ${e.befund || e.massnahme ? `<div class="meta">${esc(e.befund || e.massnahme)}</div>` : ''}</span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Noch keine Einträge. Mit „Neuer Eintrag“ beginnen.')}</p>`}</div>`;
+}
+const chips = (feld, werte, aktivW, kl = '', lbl = w => w) => werte.map(w => `<button class="chip ${kl}" data-setze="${feld}" data-wert="${esc(w)}" aria-pressed="${String(aktivW) === String(w)}">${esc(lbl(w))}</button>`).join('');
+const dreiwert = (feld, v) => [['true', 'an'], ['false', 'aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="${feld}" data-wert="${w}" aria-pressed="${String(v ?? null) === w}">${t(l)}</button>`).join('');
+function eintragHtml(e){
+  const cf = e.typ === 'CF', k = kurzname(e), m = muehle(e), z = zustandVon(e);
+  const pZeile = ([key, lbl, opt]) => { const p = (e.params || {})[key] || {}, gaendert = (p.vor ?? '') !== '' || (p.nach ?? '') !== '';
+    const inp = (seite) => opt ? `<select data-param="${key}" data-seite="${seite}"><option value=""></option>${opt.map(o => `<option value="${esc(o)}"${p[seite] === o ? ' selected' : ''}>${esc(t(o))}</option>`).join('')}</select>`
+      : `<input type="text" inputmode="decimal" data-param="${key}" data-seite="${seite}" value="${esc(p[seite] ?? '')}">`;
+    return `<tr${gaendert ? ' class="geaendert"' : ''}><td>${t(lbl)}</td><td>${inp('vor')}</td><td>${inp('nach')}</td></tr>`; };
+  const anzParam = Object.values(e.params || {}).filter(p => (p.vor ?? '') !== '' || (p.nach ?? '') !== '').length;
+  return `<div class="karte"><h2>${t('Wächter')}</h2>
+      <div class="kurz">${esc(k || '–')} ${m ? `<small>${t('Mühle')} ${m}</small>` : ''}</div>
+      <div class="zeile${S.pflichtZeigen && !e.unit ? ' fehlt' : ''}"><span class="lbl">${t('Unit')} *</span>${chips('unit', UNITS, e.unit)}</div>
+      <div class="zeile${S.pflichtZeigen && !e.typ ? ' fehlt' : ''}"><span class="lbl">${t('Typ')} *</span>${chips('typ', ['C', 'O', 'CF'], e.typ, '', w => w === 'C' ? 'C · ' + t('Kohle') : w === 'O' ? 'O · ' + t('Öl') : 'CF · ' + t('Gesamtflamme'))}</div>
+      <div class="zeile"><span class="lbl">${t('Ebene')}</span>${chips('ebene', cf ? CF_EBENEN : EBENEN, e.ebene)}</div>
+      <div class="zeile"><span class="lbl">${t('Position')}</span>${chips('position', cf ? CF_POS : POSITIONEN, e.position)}</div>
+      <div class="zeile"><span class="lbl">${t('Sensor')}</span>${chips('sensor', ['IR', 'UV'], e.sensor)}</div>
+      <label class="feld"><span>${t('Zeit')}</span><input type="datetime-local" data-feld="zeit" value="${esc(e.zeit)}"></label></div>
+    <div class="karte"><h2>${t('Fotos')} (${(e.fotos || []).length})</h2>
+      <div class="zeile"><label class="btn primaer" style="flex:1;text-align:center">📷 ${t('Foto aufnehmen')}<input type="file" accept="image/*" capture="environment" data-fotos hidden></label>
+        <label class="btn" style="flex:1;text-align:center">${t('Aus Galerie')}<input type="file" accept="image/*" multiple data-fotos hidden></label></div>
+      <div class="fotos">${(e.fotos || []).map(f => `<div class="foto"><img data-fid="${esc(f.id)}" alt="${esc(t(f.kat || 'Foto'))}">
+        <div class="fu"><select data-fkat="${esc(f.id)}" aria-label="${t('Kategorie')}">${FOTO_KAT.map(c => `<option value="${esc(c)}"${f.kat === c ? ' selected' : ''}>${esc(t(c))}</option>`).join('')}</select>
+        <input type="text" data-ftext="${esc(f.id)}" value="${esc(f.text || '')}" placeholder="${t('Beschriftung')}">
+        <button class="btn klein gefahr" data-fweg="${esc(f.id)}">${t('Löschen')}</button></div></div>`).join('')}</div></div>
+    <div class="karte"><h2>${t('Anlagenzustand am Brenner')}</h2>
+      <div class="zeile"><span class="lbl">${t('Kohle eigener Brenner')}</span>${dreiwert('kohle', e.kohle)}</div>
+      <div class="zeile"><span class="lbl">${t('Öl eigene Lanze')}</span>${dreiwert('oel', e.oel)}</div>
+      <div class="zeile"><span class="lbl">${t('Zustand')}</span><span class="zustand">${z ? `${z} · ${t(ZUSTAENDE[z])}` : '–'}</span></div>
+      <label class="feld"><span>${t('Last')} [%]</span><input type="text" inputmode="decimal" data-feld="last" value="${esc(e.last ?? '')}"></label></div>
+    <div class="karte"><h2>${t('Wächter vorher')}</h2><div class="zeile">${W_CHIPS.map(c => `<button class="chip" data-multi="wVor" data-wert="${esc(c)}" aria-pressed="${(e.wVor || []).includes(c)}">${esc(t(c))}</button>`).join('')}</div>
+      <h2 style="margin-top:10px">${t('Wächter nachher')}</h2><div class="zeile">${W_CHIPS_NACH.map(c => `<button class="chip" data-multi="wNach" data-wert="${esc(c)}" aria-pressed="${(e.wNach || []).includes(c)}">${esc(t(c))}</button>`).join('')}</div></div>
+    <div class="karte"><details${anzParam ? ' open' : ''}><summary>${t('Parameter vorher → nachher')}${anzParam ? ` (${anzParam} ${t('geändert')})` : ''}</summary>
+      <table class="ptab"><thead><tr><th>${t('Parameter')}</th><th>${t('vorher')}</th><th>${t('nachher')}</th></tr></thead><tbody>${PARAMS.map(pZeile).join('')}</tbody></table></details></div>
+    <div class="karte">
+      <label class="feld"><span>${t('Befund')}</span><textarea data-feld="befund">${esc(e.befund || '')}</textarea></label>
+      <label class="feld"><span>${t('Maßnahme')}</span><textarea data-feld="massnahme">${esc(e.massnahme || '')}</textarea></label>
+      <div class="zeile">${chips('mStatus', ['offen', 'erledigt', 'Kunde'], e.mStatus, '', w => t(w))}</div>
+      <label class="feld"><span>${t('Notiz')}</span><textarea data-feld="notiz">${esc(e.notiz || '')}</textarea></label>
+      <label class="feld"><span>${t('Logdatei (Name)')}</span><input type="text" data-feld="logdatei" value="${esc(e.logdatei || '')}" placeholder="z. B. u1-11 coal"></label>
+      <p class="hinweis">${esc(e.person)} · ${esc(e.geraet)} · ${esc(e.id)}</p>
+      <button class="btn gefahr voll" data-akt="loeschen">${t('Löschen')}</button></div>`;
+}
+function einstHtml(){
+  return `<div class="karte"><h2>${t('Einstellungen')}</h2>
+      <label class="feld"><span>${t('Ihr Name (steht in jedem Eintrag)')}</span><input type="text" id="eName" value="${esc(PERSON)}" autocomplete="name"></label>
+      <p class="hinweis">${t('Gerätekennung')}: ${esc(GERAET)}</p>
+      <div class="zeile"><span class="lbl">Theme</span>${['auto', 'light', 'dark'].map(w => `<button class="chip" data-thema="${w}" aria-pressed="${(ls('fwf-thema') || 'auto') === w}">${w}</button>`).join('')}</div></div>
+    <div class="karte"><h2>${t('Export')}</h2><p class="hinweis">${t('Beim Export werden Fotos und Angaben als eine ZIP-Datei geteilt (WhatsApp, Mail, OneDrive …).')}</p>
+      <div class="zeile"><span class="lbl">${t('Was')}</span>${[['neu', 'nur neue und geänderte'], ['alle', 'alles']].map(([w, l]) => `<button class="chip" data-emodus="${w}" aria-pressed="${S.exportModus === w}">${t(l)}</button>`).join('')}</div>
+      <button class="btn primaer voll" data-akt="export">${t('Exportieren')}</button>
+      <label class="btn voll" style="margin-top:8px;display:flex;align-items:center;justify-content:center">${t('Import (Export eines anderen Handys)')}<input type="file" accept=".zip,application/zip" data-import hidden></label></div>
+    <div class="karte"><h2>${t('Speicher')}</h2><p class="hinweis" id="speicherInfo">${t('Daten bleiben nur auf diesem Handy, bis sie exportiert werden.')}</p>
+      <button class="btn gefahr voll" data-akt="allesLoeschen">${t('Alle Daten auf diesem Handy löschen')}</button></div>`;
+}
+async function thumbsLaden(){
+  for (const img of document.querySelectorAll('img[data-fid]')){ const f = await dbHol('fotos', img.dataset.fid); if (!f) continue;
+    const u = URL.createObjectURL(new Blob([f.daten], { type:f.typ || 'image/jpeg' })); S.urls.push(u); img.src = u; }
+}
+
+/* ===================== Bedienung ===================== */
+function binden(){
+  const app = $('#app');
+  document.querySelectorAll('[data-akt]').forEach(b => b.onclick = () => aktion(b.dataset.akt));
+  app.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; zeichne(); });
+  app.querySelectorAll('[data-oeffnen]').forEach(b => b.onclick = () => { S.aktiv = b.dataset.oeffnen; S.sicht = 'eintrag'; S.pflichtZeigen = pflichtFehlt(aktiv() || {}).length > 0; window.scrollTo(0, 0); zeichne(); });
+  const e = aktiv();
+  if (S.sicht === 'eintrag' && e){
+    app.querySelectorAll('[data-setze]').forEach(b => b.onclick = () => { const f = b.dataset.setze, w = b.dataset.wert; e[f] = e[f] === w && f === 'mStatus' ? '' : w;
+      if (f === 'typ'){ e.sensor = w === 'O' ? 'UV' : 'IR'; // Vorgabe, änderbar (Öl-Wächter teils IR)
+        const eb = w === 'CF' ? CF_EBENEN : EBENEN, po = w === 'CF' ? CF_POS : POSITIONEN; if (!eb.includes(e.ebene)) e.ebene = ''; if (!po.includes(e.position)) e.position = ''; }
+      speichernBald(e); zeichne(); });
+    app.querySelectorAll('[data-drei]').forEach(b => b.onclick = () => { e[b.dataset.drei] = JSON.parse(b.dataset.wert); speichernBald(e); zeichne(); });
+    app.querySelectorAll('[data-multi]').forEach(b => b.onclick = () => { const f = b.dataset.multi, w = b.dataset.wert, l = new Set(e[f] || []); l.has(w) ? l.delete(w) : l.add(w); e[f] = [...l]; speichernBald(e); zeichne(); });
+    app.querySelectorAll('[data-feld]').forEach(el => el.oninput = () => { e[el.dataset.feld] = el.value; speichernBald(e); });
+    app.querySelectorAll('[data-param]').forEach(el => el[el.tagName === 'SELECT' ? 'onchange' : 'oninput'] = () => { e.params = e.params || {}; const p = e.params[el.dataset.param] = e.params[el.dataset.param] || {};
+      p[el.dataset.seite] = el.value; if ((p.vor ?? '') === '' && (p.nach ?? '') === '') delete e.params[el.dataset.param];
+      el.closest('tr').classList.toggle('geaendert', !!e.params[el.dataset.param]); speichernBald(e); });
+    app.querySelectorAll('[data-fkat]').forEach(el => el.onchange = () => { const f = e.fotos.find(x => x.id === el.dataset.fkat); if (f){ f.kat = el.value; speichernBald(e); } });
+    app.querySelectorAll('[data-ftext]').forEach(el => el.oninput = () => { const f = e.fotos.find(x => x.id === el.dataset.ftext); if (f){ f.text = el.value; speichernBald(e); } });
+    app.querySelectorAll('[data-fweg]').forEach(b => b.onclick = async () => { if (!confirm(t('Foto löschen?'))) return; e.fotos = e.fotos.filter(x => x.id !== b.dataset.fweg); await dbWeg('fotos', b.dataset.fweg); await speichernJetzt(e); zeichne(); });
+    app.querySelectorAll('[data-fotos]').forEach(inp => inp.onchange = async () => { const files = [...inp.files]; inp.value = ''; if (files.length) await fotosDazu(e, files); });
+  }
+  if (S.sicht === 'einst'){
+    const n = $('#eName'); if (n) n.oninput = () => { PERSON = n.value.trim(); ls('fwf-person', PERSON); };
+    app.querySelectorAll('[data-emodus]').forEach(b => b.onclick = () => { S.exportModus = b.dataset.emodus; zeichne(); });
+    app.querySelectorAll('[data-thema]').forEach(b => b.onclick = () => { ls('fwf-thema', b.dataset.thema); themaSetzen(); zeichne(); });
+    const imp = app.querySelector('[data-import]'); if (imp) imp.onchange = async () => { const f = imp.files[0]; imp.value = ''; if (f) await importieren(f); };
+    speicherInfo();
+  }
+}
+async function aktion(a){
+  if (a === 'neu'){ if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
+    const jetzt = new Date().toISOString(), letzte = S.eintraege[0];
+    const e = { id:neueId('E'), person:PERSON, geraet:GERAET, erstellt:jetzt, geaendert:jetzt, exportiert:null, zeit:jetztLokal(), tzMin:-new Date().getTimezoneOffset(),
+      unit:letzte?.unit || '', ebene:letzte?.ebene || '', position:'', typ:'', sensor:'', kohle:null, oel:null, last:letzte?.last || '', fotos:[], params:{} };
+    S.eintraege.unshift(e); await speichernJetzt(e); S.aktiv = e.id; S.sicht = 'eintrag'; window.scrollTo(0, 0); return zeichne(); }
+  if (a === 'zurueck' || a === 'fertig'){ const e = aktiv();
+    if (e && S.sicht === 'eintrag'){ const fehlt = pflichtFehlt(e);
+      if (fehlt.length && eintragLeer(e)){ await dbWeg('eintraege', e.id); await laden(); S.sicht = 'liste'; S.pflichtZeigen = false; window.scrollTo(0, 0); return zeichne(); } // leer: verwerfen
+      if (fehlt.length){ S.pflichtZeigen = true; window.scrollTo(0, 0); zeichne(); return alert(t('Pflichtangabe fehlt') + ': ' + fehlt.map(t).join(', ')); }
+      S.pflichtZeigen = false; // Unit/Typ Pflicht; ohne Ebene/Position lässt sich der Eintrag keinem Wächter zuordnen
+      if (!kurzname(e) && !confirm(t('Wächter unvollständig (Unit, Typ, Ebene, Position) – der Eintrag lässt sich so keinem Wächter zuordnen. Trotzdem zurück?'))) return;
+      await speichernJetzt(e); if (a === 'fertig') toast(t('Gespeichert')); }
+    await laden(); S.sicht = 'liste'; window.scrollTo(0, 0); return zeichne(); }
+  if (a === 'einst'){ S.sicht = 'einst'; return zeichne(); }
+  if (a === 'loeschen'){ const e = aktiv(); if (!e || !confirm(t('Eintrag löschen? Die Fotos werden mit gelöscht.'))) return;
+    for (const f of e.fotos || []) await dbWeg('fotos', f.id); await dbWeg('eintraege', e.id); await laden(); S.sicht = 'liste'; return zeichne(); }
+  if (a === 'export') return exportieren();
+  if (a === 'allesLoeschen'){ if (!confirm(t('Wirklich ALLE Einträge und Fotos auf diesem Handy löschen? Vorher exportieren.'))) return;
+    for (const e of S.eintraege){ for (const f of e.fotos || []) await dbWeg('fotos', f.id); await dbWeg('eintraege', e.id); } await laden(); S.sicht = 'liste'; return zeichne(); }
+}
+async function speicherInfo(){
+  const el = $('#speicherInfo'); if (!el || !navigator.storage?.estimate) return;
+  try { const [est, pers] = await Promise.all([navigator.storage.estimate(), navigator.storage.persisted ? navigator.storage.persisted() : false]);
+    el.textContent = `${t('Daten bleiben nur auf diesem Handy, bis sie exportiert werden.')} ${((est.usage || 0) / 1e6).toFixed(1)} MB ${t('belegt')} · ${pers ? t('Speicher dauerhaft') : t('Speicher kann vom Browser geleert werden')}`; } catch(e){}
+}
+
+/* ===================== Fotos: verkleinern und ablegen ===================== */
+const MAX_KANTE = 1920, QUALITAET = .82;
+function dataUrlBytes(u){ const b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; }
+async function verkleinern(file){
+  try {
+    let quelle, w, h;
+    if (file instanceof HTMLCanvasElement){ quelle = file; w = file.width; h = file.height; } // Test
+    else if (window.createImageBitmap){ quelle = await createImageBitmap(file, { imageOrientation:'from-image' }); w = quelle.width; h = quelle.height; }
+    else { quelle = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); }); w = quelle.naturalWidth; h = quelle.naturalHeight; }
+    const f = Math.min(1, MAX_KANTE / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * f); c.height = Math.round(h * f);
+    c.getContext('2d').drawImage(quelle, 0, 0, c.width, c.height);
+    return { daten: dataUrlBytes(c.toDataURL('image/jpeg', QUALITAET)), typ:'image/jpeg', w:c.width, h:c.height };
+  } catch(err){ return { daten: await file.arrayBuffer(), typ:file.type || 'image/jpeg', w:0, h:0 }; } // Original behalten
+}
+async function fotosDazu(e, files){
+  toast(t('Fotos werden verkleinert …'));
+  for (const file of files){ const id = neueId('F'), v = await verkleinern(file);
+    const aufgenommen = file.lastModified ? new Date(file.lastModified).toISOString() : new Date().toISOString();
+    await dbPut('fotos', { id, eintrag:e.id, daten:v.daten, typ:v.typ });
+    (e.fotos = e.fotos || []).push({ id, kat: e.fotos.length ? 'Sonstiges' : 'Scanner gesamt', text:'', aufgenommen, w:v.w, h:v.h, bytes:v.daten.byteLength }); }
+  await speichernJetzt(Object.assign(e, { geaendert:new Date().toISOString() })); zeichne();
+}
+
+/* ===================== ZIP (ohne Kompression) ===================== */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8){ let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipBauen(dateien){ // [{ name, daten:Uint8Array }]
+  const enc = new TextEncoder(), teile = [], zentral = []; let off = 0;
+  const d = new Date(), dosZeit = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dosDatum = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of dateien){ const name = enc.encode(f.name), crc = crc32(f.daten), n = f.daten.length;
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, dosZeit, true); lh.setUint16(12, dosDatum, true); lh.setUint32(14, crc, true); lh.setUint32(18, n, true); lh.setUint32(22, n, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    teile.push(new Uint8Array(lh.buffer), name, f.daten);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, dosZeit, true); ch.setUint16(14, dosDatum, true); ch.setUint32(16, crc, true); ch.setUint32(20, n, true); ch.setUint32(24, n, true); ch.setUint16(28, name.length, true);
+    ch.setUint16(30, 0, true); ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true); ch.setUint32(42, off, true);
+    zentral.push(new Uint8Array(ch.buffer), name); off += 30 + name.length + n; }
+  const zGroesse = zentral.reduce((s, z) => s + z.length, 0), ende = new DataView(new ArrayBuffer(22));
+  ende.setUint32(0, 0x06054b50, true); ende.setUint16(8, dateien.length, true); ende.setUint16(10, dateien.length, true); ende.setUint32(12, zGroesse, true); ende.setUint32(16, off, true);
+  const alle = [...teile, ...zentral, new Uint8Array(ende.buffer)], bytes = new Uint8Array(alle.reduce((s, x) => s + x.length, 0)); let o = 0;
+  for (const x of alle){ bytes.set(x, o); o += x.length; }
+  return bytes;
+}
+function zipLesen(buf){ // nur unkomprimierte ZIPs (eigene Exporte)
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder(), out = {};
+  let e = buf.byteLength - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('kein ZIP');
+  let p = dv.getUint32(e + 16, true); const anz = dv.getUint16(e + 10, true);
+  for (let i = 0; i < anz; i++){ if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP defekt');
+    const meth = dv.getUint16(p + 10, true), crc = dv.getUint32(p + 16, true), n = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); if (meth !== 0) throw new Error('komprimiert: ' + name);
+    const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), daten = u8.slice(start, start + n);
+    if (crc32(daten) !== crc) throw new Error('CRC: ' + name); out[name] = daten; p += 46 + nl + xl + cl; }
+  return out;
+}
+
+/* ===================== Export / Import ===================== */
+const dateiTeil = s => String(s || '').normalize('NFKD').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'x';
+async function exportPaket(modus){
+  await laden(); const roh = modus === 'alle' ? S.eintraege : S.eintraege.filter(istNeu), stand = new Date().toISOString();
+  const liste = roh.filter(e => !pflichtFehlt(e).length), ausgelassen = roh.length - liste.length; // ohne Unit/Typ nicht exportieren
+  const dateien = [], enc = new TextEncoder(), meta = [];
+  for (const e of liste){ const k = kurzname(e) || 'ohne';
+    const fotos = []; let n = 0;
+    for (const f of e.fotos || []){ const d = await dbHol('fotos', f.id); if (!d) continue; n++;
+      const datei = `fotos/${dateiTeil(k)}_${dateiTeil((e.zeit || '').replace(/[-:T]/g, ''))}_${dateiTeil(e.person)}_${n}_${dateiTeil(f.kat)}_${f.id.slice(-6)}.jpg`;
+      dateien.push({ name:datei, daten:new Uint8Array(d.daten) }); fotos.push({ ...f, datei }); }
+    meta.push({ ...e, kurzname:k, muehle:muehle(e), zustand:zustandVon(e), fotos }); }
+  // tzMin: Zeitzone des Handys in Minuten (Indien +330, MEZ +60); „zeit“ ist Ortszeit des Handys
+  const kopf = { art:'Flammenwaechter-Fotos Export', version:1, person:PERSON, geraet:GERAET, exportiert:stand, tzMin:-new Date().getTimezoneOffset(), modus, anzahl:meta.length, eintraege:meta };
+  dateien.unshift({ name:'fotos.json', daten:enc.encode(JSON.stringify(kopf, null, 1)) });
+  const p = n => String(n).padStart(2, '0'), d = new Date();
+  const name = `fwl-fotos_${dateiTeil(PERSON)}_${GERAET}_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.zip`;
+  const bytes = zipBauen(dateien);
+  return { bytes, blob:new Blob([bytes], { type:'application/zip' }), name, liste, stand, ausgelassen };
+}
+// Schritt 1: Paket bauen. Schritt 2: eigener Knopf „Teilen“ – Teilen braucht einen frischen Fingertipp (iPhone)
+async function exportieren(){
+  if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
+  const pk = await exportPaket(S.exportModus);
+  if (pk.ausgelassen) alert(`${pk.ausgelassen} ${t('Einträge ohne Unit oder Typ werden nicht exportiert – bitte ergänzen.')}`);
+  if (!pk.liste.length){ toast(t('Nichts Neues zu exportieren.')); return; }
+  const datei = new File([pk.blob], pk.name, { type:'application/zip' }), kannTeilen = !!(navigator.canShare && navigator.canShare({ files:[datei] }));
+  const nf = pk.liste.reduce((s, e) => s + (e.fotos || []).length, 0);
+  const d = document.createElement('div'); d.className = 'dialog'; d.setAttribute('role', 'dialog');
+  d.innerHTML = `<div class="karte"><h2>${t('Export erstellt')}</h2><p class="noi18n" style="word-break:break-all">${esc(pk.name)}</p>
+    <p class="hinweis">${pk.liste.length} ${t('Einträge')} · ${nf} ${t('Fotos')} · ${(pk.blob.size / 1e6).toFixed(1)} MB</p>
+    ${kannTeilen ? `<button class="btn primaer voll" data-x="teilen">${t('Teilen')}</button>` : ''}
+    <button class="btn voll${kannTeilen ? '' : ' primaer'}" data-x="laden" style="margin-top:8px">${t('Herunterladen')}</button>
+    <button class="btn voll" data-x="zu" style="margin-top:8px">${t('Abbrechen')}</button></div>`;
+  document.body.appendChild(d); S.paket = pk;
+  const fertig = async () => { d.remove(); for (const e of pk.liste){ e.exportiert = pk.stand; if (e.geaendert > pk.stand) e.geaendert = pk.stand; await dbPut('eintraege', e); }
+    toast(`${t('Export erstellt')}: ${pk.liste.length}`); await laden(); zeichne(); };
+  d.querySelector('[data-x="zu"]').onclick = () => d.remove();
+  d.querySelector('[data-x="laden"]').onclick = () => { const u = URL.createObjectURL(pk.blob), a = document.createElement('a'); a.href = u; a.download = pk.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); alert(t('Datei wurde heruntergeladen. Bitte aus „Downloads“ bzw. „Dateien“ weitergeben.')); fertig(); };
+  const tb = d.querySelector('[data-x="teilen"]'); if (tb) tb.onclick = async () => { try { await navigator.share({ files:[datei], title:pk.name }); fertig(); }
+    catch(err){ if (!err || err.name !== 'AbortError') alert(t('Teilen nicht möglich – bitte „Herunterladen“.') + (err?.message ? ' (' + err.message + ')' : '')); } };
+}
+async function importieren(file){ try { await importDaten(await file.arrayBuffer()); } catch(err){ alert(t('Ungültige Datei') + ': ' + err.message); } }
+async function importDaten(buf){
+  { const d = zipLesen(buf), kopf = JSON.parse(new TextDecoder().decode(d['fotos.json']));
+    if (kopf.art !== 'Flammenwaechter-Fotos Export') throw new Error('art'); let n = 0;
+    for (const e of kopf.eintraege){ const alt = await dbHol('eintraege', e.id); if (alt && alt.geaendert >= e.geaendert) continue;
+      for (const f of e.fotos){ const b = d[f.datei]; if (b) await dbPut('fotos', { id:f.id, eintrag:e.id, daten:b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), typ:'image/jpeg' }); }
+      const { kurzname:_k, muehle:_m, zustand:_z, ...rein } = e; rein.fotos = e.fotos.map(({ datei, ...f }) => f); await dbPut('eintraege', rein); n++; }
+    toast(`${n} ${t('importiert')}`); await laden(); zeichne(); return n; }
+}
+
+/* ===================== Start ===================== */
+function themaSetzen(){ const th = ls('fwf-thema') || 'auto'; if (th === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = th; }
+$('#knSprache').onclick = () => { LANG = LANG === 'de' ? 'en' : 'de'; ls('fwf-sprache', LANG); zeichne(); };
+$('#knEinst').onclick = () => { S.sicht = S.sicht === 'einst' ? 'liste' : 'einst'; zeichne(); };
+document.addEventListener('visibilitychange', () => { const e = aktiv(); if (document.visibilityState === 'hidden' && e) dbPut('eintraege', e); });
+// Offline-Zwischenspeicher (Service Worker) nur bei https bzw. localhost – lokal per file:// nicht nötig und nicht möglich
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  let warSchon = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (warSchon) toast(t('Neue Version geladen – App einmal schließen und neu öffnen.')); warSchon = true; });
+}
+window.FWF = { S, DB, zipBauen, zipLesen, exportPaket, importDaten, fotosDazu, aktion, laden, zeichne, kurzname, muehle, zustandVon, crc32 };
+FWF.bereit = (async () => { themaSetzen(); await dbOeffnen(); try { if (navigator.storage?.persist) navigator.storage.persist(); } catch(e){} await laden(); zeichne(); })();
+</script>
+</body>
+</html>
