@@ -54,7 +54,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible{ outline:2px solid 
 .foto .fu{ padding:6px; display:flex; flex-direction:column; gap:4px } .foto select,.foto input{ min-height:36px; padding:4px 6px; font-size:14px }
 .ptab{ width:100%; border-collapse:collapse; font-size:14px } .ptab td,.ptab th{ padding:3px 4px; border-bottom:1px solid var(--line); text-align:left }
 .ptab th{ color:var(--muted); font-weight:500 } .ptab input,.ptab select{ min-height:38px; padding:4px 6px; font-size:16px }
-.ptab td:first-child{ width:38% } .ptab tr.geaendert td:first-child{ font-weight:700; color:var(--accent) }
+.ptab td:first-child{ width:38% } .ptab tr.gruppe td{ font-weight:700; color:var(--ink-2); padding-top:12px; border-bottom:2px solid var(--line) }
+.logo{ display:inline-flex; align-items:center; background:#fff; border-radius:8px; padding:5px 8px; flex:none } .logo svg{ height:16px; width:auto; display:block }
+header h1 small{ font-weight:500; color:var(--muted) } .ptab tr.geaendert td:first-child{ font-weight:700; color:var(--accent) }
 .fuss{ position:fixed; left:0; right:0; bottom:0; z-index:5; background:var(--surface); border-top:1px solid var(--line); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px }
 .fuss .btn{ flex:1 }
 .hinweis{ font-size:13px; color:var(--muted) } .warnung{ background:#fde68a33; border:1px solid var(--warn); border-radius:10px; padding:10px; font-size:14px; margin:0 0 12px }
@@ -69,7 +71,7 @@ details summary{ cursor:pointer; min-height:36px; display:flex; align-items:cent
 </style>
 </head>
 <body>
-<header><h1 id="kopf">Flammenwächter Fotos</h1><button class="btn klein" id="knSprache" aria-label="Sprache">EN</button><button class="btn klein" id="knEinst" aria-label="Einstellungen">⚙</button></header>
+<header><span class="logo" aria-label="BFI Automation"><svg role="img" aria-hidden="true" viewBox="0 0 232.6 25.88" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" overflow="hidden"><defs></defs><g><path d="M41.66 12.94C41.66 5.8 35.85 0 28.72 0 26.42 0 24.2 0.63 22.23 1.79 25.53 4.55 27.49 8.63 27.49 12.94 27.49 17.25 25.53 21.34 22.23 24.09 24.21 25.25 26.42 25.88 28.72 25.88 35.85 25.88 41.66 20.08 41.66 12.94" fill="#346BB3"/><path d="M24.43 17.84C25.09 16.31 25.46 14.65 25.46 12.94 25.46 9.18 23.74 5.61 20.83 3.24 17.92 5.61 16.2 9.19 16.2 12.94 16.2 14.65 16.57 16.31 17.23 17.85 17.25 15.56 18.66 13.53 20.83 12.28 23 13.53 24.41 15.55 24.43 17.84" fill="#919191"/><path d="M0 12.94C0 20.07 5.8 25.88 12.94 25.88 15.24 25.88 17.46 25.25 19.43 24.1 16.13 21.34 14.16 17.26 14.16 12.94 14.16 8.62 16.12 4.54 19.43 1.78 17.46 0.62 15.24-2.44249e-15 12.94-2.44249e-15 5.8 0 0 5.8 0 12.94" fill="#6CB1E2"/></g><path d="M224.45 22.46 224.45 15.34C224.45 14.45 224.58 13.73 224.84 13.19 225.1 12.65 225.45 12.26 225.87 12.02 226.29 11.78 226.73 11.66 227.17 11.66 227.81 11.66 228.33 11.88 228.72 12.32 229.12 12.76 229.32 13.55 229.32 14.7L229.32 22.46 232.59 22.46 232.59 13.65C232.59 12.56 232.4 11.65 232.03 10.92 231.66 10.2 231.15 9.65 230.5 9.3 229.85 8.94 229.12 8.76 228.29 8.76 227.57 8.76 226.92 8.9 226.32 9.19 225.72 9.48 225.22 9.9 224.8 10.47 224.39 11.03 224.08 11.75 223.89 12.63L224.3 13.06 224.11 9.03 221.17 9.03 221.17 22.46 224.44 22.46ZM213.83 11.97C214.25 12.28 214.57 12.75 214.8 13.38 215.02 14.01 215.13 14.79 215.13 15.74 215.13 16.69 215.02 17.48 214.8 18.1 214.58 18.73 214.25 19.2 213.83 19.51 213.41 19.82 212.9 19.98 212.31 19.98 211.72 19.98 211.19 19.82 210.77 19.51 210.35 19.2 210.03 18.73 209.8 18.1 209.58 17.47 209.47 16.69 209.47 15.74 209.47 14.79 209.58 14 209.8 13.38 210.02 12.75 210.35 12.28 210.77 11.97 211.19 11.66 211.71 11.5 212.31 11.5 212.91 11.5 213.41 11.66 213.83 11.97M209.13 9.6C208.21 10.16 207.48 10.95 206.97 11.99 206.45 13.03 206.19 14.28 206.19 15.75 206.19 17.22 206.45 18.45 206.97 19.5 207.49 20.55 208.21 21.35 209.13 21.9 210.05 22.46 211.11 22.73 212.31 22.73 213.51 22.73 214.58 22.45 215.5 21.9 216.42 21.35 217.13 20.54 217.65 19.5 218.17 18.45 218.43 17.2 218.43 15.75 218.43 14.3 218.17 13.03 217.65 11.99 217.13 10.95 216.42 10.16 215.5 9.6 214.58 9.05 213.52 8.77 212.31 8.77 211.1 8.77 210.06 9.05 209.13 9.6M200.12 22.46 203.39 22.46 203.39 9.03 200.12 9.03 200.12 22.46ZM203.3 6.6C203.63 6.27 203.8 5.78 203.8 5.14 203.8 4.5 203.63 3.98 203.3 3.65 202.97 3.32 202.46 3.15 201.77 3.15 201.08 3.15 200.58 3.32 200.24 3.65 199.91 3.98 199.74 4.48 199.74 5.14 199.74 5.8 199.91 6.27 200.24 6.6 200.57 6.93 201.08 7.1 201.77 7.1 202.46 7.1 202.96 6.93 203.3 6.6M188.6 11.77 197.9 11.77 197.9 9.03 188.6 9.03 188.6 11.77ZM190.8 5.94 190.8 18.67C190.8 19.65 190.97 20.44 191.31 21.03 191.65 21.62 192.13 22.05 192.74 22.32 193.35 22.59 194.06 22.72 194.86 22.72 195.5 22.72 196.1 22.62 196.68 22.42 197.25 22.22 197.73 21.95 198.11 21.61L197.58 19.17C197.34 19.4 197.07 19.59 196.78 19.72 196.49 19.85 196.13 19.92 195.72 19.92 195.21 19.92 194.81 19.77 194.51 19.48 194.22 19.18 194.07 18.71 194.07 18.07L194.07 4.92 190.8 5.94ZM183.42 17.52C183.42 18 183.35 18.42 183.2 18.76 183.06 19.1 182.86 19.37 182.6 19.57 182.34 19.77 182.06 19.91 181.74 20 181.42 20.09 181.09 20.13 180.76 20.13 180.35 20.13 179.99 20.01 179.7 19.78 179.41 19.55 179.26 19.21 179.26 18.76 179.26 18.31 179.4 17.96 179.68 17.75 179.96 17.54 180.37 17.38 180.91 17.25L183.78 16.61 183.8 14.33 179.31 15.35C178.24 15.58 177.42 16.02 176.85 16.65 176.28 17.29 175.99 18.1 175.99 19.11 175.99 19.9 176.15 20.56 176.47 21.1 176.79 21.64 177.24 22.04 177.83 22.32 178.42 22.6 179.12 22.74 179.93 22.74 180.58 22.74 181.22 22.61 181.83 22.36 182.44 22.11 182.97 21.75 183.4 21.27 183.83 20.8 184.09 20.22 184.19 19.54L183.62 19.65 183.62 19.76C183.62 20.42 183.75 20.97 184 21.41 184.25 21.85 184.61 22.18 185.05 22.39 185.5 22.6 186 22.71 186.56 22.71 187.18 22.71 187.7 22.59 188.11 22.36L188.3 20.08C188.06 20.17 187.81 20.21 187.54 20.21 186.97 20.21 186.68 19.87 186.68 19.19L186.68 13.74C186.68 12.63 186.46 11.71 186.02 10.97 185.58 10.24 184.97 9.69 184.19 9.32 183.41 8.95 182.49 8.77 181.44 8.77 179.89 8.77 178.66 9.13 177.75 9.84 176.83 10.56 176.24 11.5 175.97 12.69L178.77 13.66C178.98 12.87 179.3 12.31 179.75 11.97 180.2 11.63 180.71 11.46 181.3 11.46 181.94 11.46 182.45 11.67 182.84 12.1 183.23 12.53 183.43 13.13 183.43 13.9L183.43 17.53ZM157.29 22.46 157.29 15.34C157.29 14.46 157.42 13.76 157.68 13.22 157.94 12.68 158.28 12.29 158.68 12.04 159.09 11.79 159.5 11.66 159.91 11.66 160.52 11.66 161.01 11.87 161.4 12.28 161.79 12.69 161.99 13.39 161.99 14.37L161.99 22.45 165.26 22.45 165.26 15.23C165.26 14.44 165.38 13.78 165.61 13.26 165.84 12.73 166.16 12.33 166.57 12.07 166.98 11.8 167.42 11.67 167.9 11.67 168.51 11.67 169 11.88 169.38 12.29 169.76 12.7 169.95 13.4 169.95 14.38L169.95 22.46 173.22 22.46 173.22 13.65C173.22 12.54 173.03 11.63 172.65 10.91 172.27 10.19 171.75 9.66 171.11 9.3 170.46 8.94 169.75 8.76 168.97 8.76 168.43 8.76 167.89 8.86 167.37 9.06 166.84 9.26 166.37 9.55 165.94 9.95 165.51 10.34 165.17 10.84 164.91 11.43 164.56 10.55 164.04 9.89 163.34 9.44 162.65 8.99 161.87 8.77 161.01 8.77 160.15 8.77 159.4 8.99 158.7 9.44 158.01 9.89 157.46 10.56 157.06 11.45L156.94 9.03 154 9.03 154 22.46 157.27 22.46ZM146.67 11.97C147.09 12.28 147.41 12.75 147.64 13.38 147.86 14.01 147.97 14.79 147.97 15.74 147.97 16.69 147.86 17.48 147.64 18.1 147.42 18.73 147.09 19.2 146.67 19.51 146.25 19.82 145.74 19.98 145.15 19.98 144.56 19.98 144.03 19.82 143.61 19.51 143.19 19.2 142.87 18.73 142.64 18.1 142.42 17.47 142.31 16.69 142.31 15.74 142.31 14.79 142.42 14 142.64 13.38 142.86 12.75 143.19 12.28 143.61 11.97 144.03 11.66 144.55 11.5 145.15 11.5 145.75 11.5 146.25 11.66 146.67 11.97M141.98 9.6C141.06 10.16 140.33 10.95 139.82 11.99 139.3 13.03 139.04 14.28 139.04 15.75 139.04 17.22 139.3 18.45 139.82 19.5 140.34 20.55 141.06 21.35 141.98 21.9 142.9 22.46 143.96 22.73 145.16 22.73 146.36 22.73 147.43 22.45 148.35 21.9 149.27 21.35 149.98 20.54 150.5 19.5 151.02 18.45 151.28 17.2 151.28 15.75 151.28 14.3 151.02 13.03 150.5 11.99 149.98 10.95 149.27 10.16 148.35 9.6 147.43 9.05 146.37 8.77 145.16 8.77 143.95 8.77 142.91 9.05 141.98 9.6M128.19 11.77 137.49 11.77 137.49 9.03 128.19 9.03 128.19 11.77ZM130.38 5.94 130.38 18.67C130.38 19.65 130.55 20.44 130.89 21.03 131.23 21.62 131.71 22.05 132.32 22.32 132.93 22.59 133.64 22.72 134.44 22.72 135.08 22.72 135.68 22.62 136.26 22.42 136.84 22.22 137.31 21.95 137.69 21.61L137.16 19.17C136.92 19.4 136.65 19.59 136.36 19.72 136.06 19.85 135.71 19.92 135.3 19.92 134.79 19.92 134.39 19.77 134.09 19.48 133.8 19.18 133.65 18.71 133.65 18.07L133.65 4.92 130.38 5.94ZM121.31 22.1C122 21.68 122.55 21.02 122.95 20.13L123.07 22.47 125.99 22.47 125.99 9.04 122.72 9.04 122.72 16.26C122.72 16.89 122.65 17.43 122.5 17.88 122.36 18.34 122.16 18.71 121.91 18.99 121.66 19.28 121.38 19.49 121.06 19.62 120.74 19.75 120.41 19.82 120.08 19.82 119.36 19.82 118.81 19.62 118.43 19.22 118.05 18.82 117.86 18.1 117.86 17.06L117.86 9.03 114.59 9.03 114.59 17.95C114.59 19.08 114.78 20 115.15 20.7 115.52 21.41 116.03 21.92 116.67 22.24 117.31 22.56 118.02 22.72 118.82 22.72 119.79 22.72 120.62 22.51 121.32 22.09M109.38 15.4 100.73 15.4 100.73 18.14 109.38 18.14 109.38 15.4ZM100.7 22.46 104.33 10.35 105 7.72 105.05 7.72 105.77 10.41 109.38 22.47 112.8 22.47 107.04 4.75 103.1 4.75 97.34 22.47 100.71 22.47ZM85.07 22.46 88.37 22.46 88.37 4.74 85.07 4.74 85.07 22.46ZM82.25 4.74 70.44 4.74 70.44 22.46 73.74 22.46 73.74 15.21 80.46 15.21 80.46 12.2 73.74 12.2 73.74 7.72 82.25 7.72 82.25 4.74ZM57.59 7.61 60.86 7.61C62.6 7.61 63.46 8.37 63.46 9.89 63.46 11.41 62.59 12.17 60.86 12.17L57.59 12.17 57.59 7.61ZM57.59 15.02 61.25 15.02C62.14 15.02 62.8 15.22 63.23 15.61 63.66 16 63.88 16.58 63.88 17.33 63.88 18.08 63.66 18.64 63.23 19.05 62.8 19.46 62.14 19.67 61.25 19.67L57.59 19.67 57.59 15.02ZM61.53 22.46C63.41 22.46 64.84 22.03 65.82 21.17 66.8 20.31 67.29 19.12 67.29 17.6 67.29 16.56 67 15.67 66.41 14.91 65.82 14.16 64.98 13.69 63.88 13.51L63.88 13.48C64.87 13.28 65.62 12.82 66.13 12.08 66.64 11.35 66.89 10.5 66.89 9.56 66.89 8.02 66.44 6.83 65.53 5.99 64.62 5.15 63.21 4.73 61.3 4.73L54.39 4.73 54.39 22.45 61.54 22.45Z" fill="#3C3D3B"/></svg></span><h1 id="kopf">Flammenwächter Fotos</h1><button class="btn klein" id="knSprache" aria-label="Sprache">EN</button><button class="btn klein" id="knEinst" aria-label="Einstellungen">⚙</button></header>
 <main id="app"></main>
 <div class="fuss" id="fuss"></div>
 <div class="toast" id="toast" role="status"></div>
@@ -107,6 +109,15 @@ const EN = {
   'Pflichtangabe fehlt':'Required field missing', 'unvollständig':'incomplete',
   'Einträge ohne Unit oder Typ werden nicht exportiert – bitte ergänzen.':'entries without unit or type are not exported – please complete them.',
   'Neue Version geladen – App einmal schließen und neu öffnen.':'New version loaded – close and reopen the app once.',
+  'Reihenfolge':'Order', 'Lanze':'Lance', 'Faserverbindung':'Fiber connection', 'Auffälligkeiten':'Findings', 'Flammenwächter':'Flame scanner',
+  'extrem verschmutzt':'extremely dirty', 'Kabel nicht dicht angeschlossen':'cable not sealed / not tight', 'Leckage':'leakage', 'Fitting nicht passend':'fitting does not match',
+  'gebrochen':'broken', 'undicht':'leaking', 'Brennerzustand':'Burner state', 'Signal Flammenwächter':'Flame scanner signal', 'Flamme an':'Flame on', 'Flamme aus':'Flame off',
+  'Hardware-Einstellungen':'Hardware settings', 'im Gerät, gelten für beide Kanäle':'in the device, apply to both channels', 'Software-Einstellungen (CFC-COM)':'Software settings (CFC-COM)',
+  'Satz 1 (Kanal 1, ohne 24 V)':'Set 1 (channel 1, no 24 V)', 'Satz 2 (Kanal 2, 24 V an Klemme 6)':'Set 2 (channel 2, 24 V at terminal 6)', 'Gemeinsam':'Common',
+  'Abschaltzeit HW':'Switch-off time HW', '2-3 = HP an':'2-3 = HP on', '1-2 = Bypass':'1-2 = bypass', 'Blende (IR)':'Aperture (IR)', 'DC RAW EIN':'DC RAW ON', 'DC RAW AUS':'DC RAW OFF',
+  'Einschaltverz. [s]':'Switch-on delay [s]', 'Abschaltverz. Satz 1+2 [s]':'Switch-off delay set 1+2 [s]', 'DC-RAW-Bewertung':'DC RAW evaluation', 'Relaislogik':'Relay logic',
+  'UND':'AND', 'ODER':'OR', 'Strom-Relais-Funktion':'Current relay function', 'Fehlerverhalten':'Failure behaviour', 'flüchtig':'volatile', 'speichernd':'latching', 'Aktiver Satz':'Active set',
+  'noch nicht gesichert – bitte exportieren':'not backed up yet – please export', 'letzter Export':'last export', 'noch nie':'never',
   'Teilen':'Share', 'Herunterladen':'Download', 'Abbrechen':'Cancel', 'Teilen nicht möglich – bitte „Herunterladen“.':'Sharing not possible – please use “Download”.',
   'Import (Export eines anderen Handys)':'Import (export from another phone)', 'importiert':'imported', 'Ungültige Datei':'Invalid file', 'Filter':'Filter', 'alle':'all'
 };
@@ -118,7 +129,7 @@ const $ = (s, el = document) => el.querySelector(s);
 
 /* ===================== Anlage (Positionen, Mühlen) ===================== */
 const UNITS = ['U1', 'U2', 'U3'], EBENEN = ['1', '2', '3', '4', '5'], POSITIONEN = ['1', '2', '3', '4', '5', '6', '7', '8'];
-const CF_EBENEN = ['1.5', '2.5', '3.5', '4.5', '5.5'], CF_POS = ['1', '2', '3', '4'];
+const CF_EBENEN = ['3.5', '5.5'], CF_POS = ['1', '2', '3', '4']; // Gesamtflamme nur zwischen Ebene 3/4 und über 5
 // Mühle je Ebene und Positionsgruppe (Positionen 1–4 / 5–8)
 const MUEHLEN = { '1':['C', 'H'], '2':['B', 'J'], '3':['D', 'G'], '4':['A', 'K'], '5':['E', 'F'] };
 const muehle = e => e.typ === 'CF' || !e.ebene || !e.position ? '' : (MUEHLEN[e.ebene] || [])[+e.position <= 4 ? 0 : 1] || '';
@@ -128,14 +139,29 @@ function kurzname(e){
 }
 const ZUSTAENDE = { A:'alles aus (Nachbarn an)', B:'nur Öl', C:'Öl + Kohle', D:'nur Kohle' };
 function zustandVon(e){ const k = e.kohle, o = e.oel; if (k == null || o == null) return ''; return k ? (o ? 'C' : 'D') : (o ? 'B' : 'A'); }
-const W_CHIPS = ['i. O.', 'verschmutzt', 'Linse beschädigt', 'Visierung prüfen', 'Spülluft schwach/fehlt', 'Kabel/Stecker', 'Gerät defekt', 'übersteuert', 'Fremdlicht'];
-const W_CHIPS_NACH = ['i. O.', 'gereinigt', 'neu ausgerichtet', 'getauscht', 'verschmutzt', 'Visierung prüfen', 'Gerät defekt', 'übersteuert', 'Fremdlicht'];
-const FOTO_KAT = ['Scanner gesamt', 'Typenschild', 'Linse/Optik', 'Sichtrohr/Spülluft', 'DIP/Jumper', 'Software-Parameter', 'DCS-Bild', 'Brenner/Flamme', 'Sonstiges'];
-// Parameter: [Schlüssel, Beschriftung, Auswahl (leer = Zahl)]
-const PARAMS = [['gain', 'Verstärkung'], ['aEin', 'A EIN [mV]'], ['aAus', 'A AUS [mV]'], ['fEin', 'F EIN [Hz]'], ['fAus', 'F AUS [Hz]'],
-  ['fBew', 'Frequenzbewertung', ['ein', 'aus']], ['abschaltSw', 'Abschaltverz. SW [s]'], ['hp', 'Hochpass [Hz]', ['30', '60', '90', '120']],
-  ['jHw', 'J1–3 Abschaltzeit HW [s]', ['1', '3', '5']], ['j4', 'J4 Frequenzabgriff', ['Standard (2-3)', 'Bypass (1-2)']],
-  ['blende', 'Blende', ['offen ', 'klein', 'mittel', 'groß']], ['kanal', 'Kanal aktiv', ['1', '2']], ['cwOben', 'Stromfenster oben'], ['cwUnten', 'Stromfenster unten']];
+// Fotos in dieser Reihenfolge; „Foto aufnehmen“ schlägt die nächste fehlende Kategorie vor
+const FOTO_KAT = ['Typenschild', 'Scanner gesamt', 'Lanze', 'Faserverbindung', 'Software-Parameter', 'Sonstiges'];
+// Auffälligkeiten je Bauteil (Mehrfachauswahl, gespeichert als „Gruppe: Befund“)
+const AUFF = [['Flammenwächter', ['extrem verschmutzt', 'Kabel nicht dicht angeschlossen']], ['Lanze', ['Leckage', 'Fitting nicht passend']],
+  ['Faserverbindung', ['gebrochen', 'undicht']]];
+// Parameter: [Schlüssel, Beschriftung, Auswahl (leer = Zahl), Anzeigetexte zur Auswahl]
+// Hardware (im Gerät, gilt für beide Kanäle): Hochpass DIP S1, Abschaltzeit J1–J3, Frequenzabgriff J4, Blende (nur IR)
+const PARAMS_HW = [['hp', 'Hochpass [Hz]', ['30', '60', '90', '120']],
+  ['jHw', 'Abschaltzeit HW', ['1', '3', '5'], ['J1 = 1 s', 'J2 = 3 s', 'J3 = 5 s']],
+  ['j4', 'Jumper J4', ['2-3', '1-2'], ['2-3 = HP an', '1-2 = Bypass']],
+  ['blende', 'Blende (IR)', ['offen ', 'klein', 'mittel', 'groß']]];
+// Software (CFC-COM, wie im Logkopf): je Parametersatz 1/2 (Kanal 1 ohne 24 V, Kanal 2 mit 24 V an Klemme 6) und gemeinsame Werte
+const SATZ = n => [[`gain${n}`, 'Verstärkung'], [`aEin${n}`, 'A EIN [mV]'], [`aAus${n}`, 'A AUS [mV]'], [`fEin${n}`, 'F EIN [Hz]'], [`fAus${n}`, 'F AUS [Hz]'],
+  [`dcEin${n}`, 'DC RAW EIN'], [`dcAus${n}`, 'DC RAW AUS'], [`einVerz${n}`, 'Einschaltverz. [s]']];
+const PARAMS_SW_GEMEINSAM = [['abschalt', 'Abschaltverz. Satz 1+2 [s]'], ['fBew', 'Frequenzbewertung', ['ein', 'aus']], ['dcBew', 'DC-RAW-Bewertung', ['ein', 'aus']],
+  ['logik', 'Relaislogik', ['UND', 'ODER']], ['cwOben', 'Stromfenster oben'], ['cwUnten', 'Stromfenster unten'], ['stromRelais', 'Strom-Relais-Funktion', ['ein', 'aus']],
+  ['fehlerVerh', 'Fehlerverhalten', ['flüchtig', 'speichernd']], ['kanal', 'Aktiver Satz', ['1', '2']]];
+// ältere Einträge: frühere Schlüssel auf die neuen umstellen
+const ALT_PARAM = { gain:'gain1', aEin:'aEin1', aAus:'aAus1', fEin:'fEin1', fAus:'fAus1', abschaltSw:'abschalt' }, ALT_J4 = { 'Standard (2-3)':'2-3', 'Bypass (1-2)':'1-2' };
+function umstellen(e){ const p = e.params || {};
+  for (const [a, n] of Object.entries(ALT_PARAM)) if (p[a] && !p[n]){ p[n] = p[a]; delete p[a]; }
+  if (p.j4) for (const s of ['vor', 'nach']) if (ALT_J4[p.j4[s]]) p.j4[s] = ALT_J4[p.j4[s]];
+  e.params = p; return e; }
 
 /* ===================== Speicher (IndexedDB, sonst Arbeitsspeicher) ===================== */
 const DB = { db:null, fallback:false, mem:{ eintraege:new Map(), fotos:new Map() } };
@@ -172,9 +198,9 @@ const zeitText = z => z ? z.replace('T', ' ') : '';
 function toast(txt){ const el = $('#toast'); el.textContent = txt; el.classList.add('an'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('an'), 1800); }
 const istNeu = e => !e.exportiert || e.geaendert > e.exportiert;
 const pflichtFehlt = e => [!e.unit && 'Unit', !e.typ && 'Typ'].filter(Boolean); // Pflichtfelder je Eintrag
-const eintragLeer = e => !(e.fotos || []).length && !e.befund && !e.massnahme && !e.notiz && !e.logdatei && !Object.keys(e.params || {}).length && !(e.wVor || []).length && !(e.wNach || []).length;
+const eintragLeer = e => !(e.fotos || []).length && !e.befund && !e.massnahme && !e.notiz && !e.logdatei && !Object.keys(e.params || {}).length && !(e.auff || []).length && !(e.wVor || []).length && !(e.wNach || []).length;
 
-async function laden(){ S.eintraege = (await dbAlle('eintraege')).sort((a, b) => (b.zeit || '').localeCompare(a.zeit || '') || b.erstellt.localeCompare(a.erstellt)); }
+async function laden(){ S.eintraege = (await dbAlle('eintraege')).map(umstellen).sort((a, b) => (b.zeit || '').localeCompare(a.zeit || '') || b.erstellt.localeCompare(a.erstellt)); }
 let speichernT = null;
 function speichernBald(e){ e.geaendert = new Date().toISOString(); clearTimeout(speichernT); speichernT = setTimeout(() => dbPut('eintraege', e), 300); }
 async function speichernJetzt(e){ clearTimeout(speichernT); e.geaendert = e.geaendert || new Date().toISOString(); await dbPut('eintraege', e); }
@@ -183,7 +209,7 @@ const aktiv = () => S.eintraege.find(e => e.id === S.aktiv);
 /* ===================== Darstellung ===================== */
 function urlsFrei(){ for (const u of S.urls) URL.revokeObjectURL(u); S.urls = []; }
 function zeichne(){
-  urlsFrei(); document.documentElement.lang = LANG; $('#knSprache').textContent = LANG === 'de' ? 'EN' : 'DE'; $('#kopf').textContent = t('Flammenwächter Fotos');
+  urlsFrei(); document.documentElement.lang = LANG; $('#knSprache').textContent = LANG === 'de' ? 'EN' : 'DE'; $('#kopf').innerHTML = `${t('Fotos')} <small>· ${t('Flammenwächter')}</small>`;
   const app = $('#app'), y = window.scrollY;
   if (S.sicht === 'eintrag' && aktiv()) app.innerHTML = eintragHtml(aktiv());
   else if (S.sicht === 'einst') app.innerHTML = einstHtml();
@@ -201,24 +227,31 @@ function listeHtml(){
   const warn = DB.fallback ? `<div class="warnung">${t('Speicher des Browsers nicht verfügbar – Daten gehen beim Schließen verloren. Bitte nach jedem Eintrag exportieren.')}</div>` : '';
   const ohneName = !PERSON ? `<div class="warnung">${t('Bitte zuerst Ihren Namen eintragen.')} <button class="btn klein" data-akt="einst">⚙ ${t('Einstellungen')}</button></div>` : '';
   const liste = S.eintraege.filter(e => !S.filter || e.unit === S.filter), neu = S.eintraege.filter(istNeu).length, nf = S.eintraege.reduce((s, e) => s + (e.fotos || []).length, 0);
-  return `${warn}${ohneName}
+  // Erinnerung: nicht exportierte Einträge, letzter Export älter als 3 h oder ab 5 offenen Einträgen
+  const le = ls('fwf-letzterExport'), alt = !le || Date.now() - Date.parse(le) > 3 * 3600e3;
+  const erinnern = neu && (alt || neu >= 5) ? `<div class="warnung">${neu} ${t('Einträge')} ${t('noch nicht gesichert – bitte exportieren')} (${t('letzter Export')}: ${le ? esc(new Date(le).toLocaleString(LANG === 'de' ? 'de-DE' : 'en-GB', { dateStyle:'short', timeStyle:'short' })) : t('noch nie')}). <button class="btn klein" data-akt="export">${t('Export')}</button></div>` : '';
+  return `${warn}${ohneName}${erinnern}
     <div class="zeile"><span class="hinweis" style="flex:1">${S.eintraege.length} ${t('Einträge')} · ${nf} ${t('Fotos')} · ${neu ? `${neu} ${t('noch nicht exportiert')}` : t('alle exportiert')}</span></div>
     <div class="zeile" role="group" aria-label="${t('Filter')}">${['', ...UNITS].map(u => `<button class="chip" data-filter="${u}" aria-pressed="${S.filter === u}">${u || t('alle')}</button>`).join('')}</div>
     <div class="liste">${liste.map(e => { const k = kurzname(e), z = zustandVon(e), m = muehle(e);
       return `<button class="eintrag" data-oeffnen="${esc(e.id)}"><span class="punkt${istNeu(e) ? '' : ' ok'}" title="${istNeu(e) ? t('noch nicht exportiert') : t('alle exportiert')}"></span>
         <span class="txt"><div class="name">${esc(k || t('ohne Wächter'))}${m ? ` <small class="hinweis">${t('Mühle')} ${m}</small>` : ''}${z ? ` <small class="hinweis">· ${z}</small>` : ''}</div>
         <div class="meta">${pflichtFehlt(e).length ? `<span class="rot">${t('unvollständig')}</span> · ` : ''}${esc(zeitText(e.zeit))} · ${(e.fotos || []).length} ${t('Fotos')} · ${esc(e.person)}</div>
-        ${e.befund || e.massnahme ? `<div class="meta">${esc(e.befund || e.massnahme)}</div>` : ''}</span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Noch keine Einträge. Mit „Neuer Eintrag“ beginnen.')}</p>`}</div>`;
+        ${(e.auff || []).length || e.notiz ? `<div class="meta">${esc([...(e.auff || []).map(a => t(a.split(': ')[1] || a)), e.notiz].filter(Boolean).join(' · '))}</div>` : ''}</span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Noch keine Einträge. Mit „Neuer Eintrag“ beginnen.')}</p>`}</div>`;
 }
 const chips = (feld, werte, aktivW, kl = '', lbl = w => w) => werte.map(w => `<button class="chip ${kl}" data-setze="${feld}" data-wert="${esc(w)}" aria-pressed="${String(aktivW) === String(w)}">${esc(lbl(w))}</button>`).join('');
 const dreiwert = (feld, v) => [['true', 'an'], ['false', 'aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="${feld}" data-wert="${w}" aria-pressed="${String(v ?? null) === w}">${t(l)}</button>`).join('');
+const naechsteKat = e => FOTO_KAT.find(k => k !== 'Sonstiges' && !(e.fotos || []).some(f => f.kat === k)) || 'Sonstiges';
+const geaendertP = p => p && ((p.vor ?? '') !== '' || (p.nach ?? '') !== '');
 function eintragHtml(e){
-  const cf = e.typ === 'CF', k = kurzname(e), m = muehle(e), z = zustandVon(e);
-  const pZeile = ([key, lbl, opt]) => { const p = (e.params || {})[key] || {}, gaendert = (p.vor ?? '') !== '' || (p.nach ?? '') !== '';
-    const inp = (seite) => opt ? `<select data-param="${key}" data-seite="${seite}"><option value=""></option>${opt.map(o => `<option value="${esc(o)}"${p[seite] === o ? ' selected' : ''}>${esc(t(o))}</option>`).join('')}</select>`
+  const cf = e.typ === 'CF', k = kurzname(e), m = muehle(e), z = zustandVon(e), nk = naechsteKat(e);
+  const pZeile = ([key, lbl, opt, anz]) => { const p = (e.params || {})[key] || {};
+    const inp = (seite) => opt ? `<select data-param="${key}" data-seite="${seite}"><option value=""></option>${opt.map((o, i) => `<option value="${esc(o)}"${p[seite] === o ? ' selected' : ''}>${esc(t(anz ? anz[i] : o))}</option>`).join('')}</select>`
       : `<input type="text" inputmode="decimal" data-param="${key}" data-seite="${seite}" value="${esc(p[seite] ?? '')}">`;
-    return `<tr${gaendert ? ' class="geaendert"' : ''}><td>${t(lbl)}</td><td>${inp('vor')}</td><td>${inp('nach')}</td></tr>`; };
-  const anzParam = Object.values(e.params || {}).filter(p => (p.vor ?? '') !== '' || (p.nach ?? '') !== '').length;
+    return `<tr${geaendertP(p) ? ' class="geaendert"' : ''}><td>${t(lbl)}</td><td>${inp('vor')}</td><td>${inp('nach')}</td></tr>`; };
+  const kopf = `<thead><tr><th>${t('Parameter')}</th><th>${t('vorher')}</th><th>${t('nachher')}</th></tr></thead>`;
+  const anzSw = [...SATZ(1), ...SATZ(2), ...PARAMS_SW_GEMEINSAM].filter(([key]) => geaendertP((e.params || {})[key])).length;
+  const auff = new Set(e.auff || []);
   return `<div class="karte"><h2>${t('Wächter')}</h2>
       <div class="kurz">${esc(k || '–')} ${m ? `<small>${t('Mühle')} ${m}</small>` : ''}</div>
       <div class="zeile${S.pflichtZeigen && !e.unit ? ' fehlt' : ''}"><span class="lbl">${t('Unit')} *</span>${chips('unit', UNITS, e.unit)}</div>
@@ -228,28 +261,32 @@ function eintragHtml(e){
       <div class="zeile"><span class="lbl">${t('Sensor')}</span>${chips('sensor', ['IR', 'UV'], e.sensor)}</div>
       <label class="feld"><span>${t('Zeit')}</span><input type="datetime-local" data-feld="zeit" value="${esc(e.zeit)}"></label></div>
     <div class="karte"><h2>${t('Fotos')} (${(e.fotos || []).length})</h2>
-      <div class="zeile"><label class="btn primaer" style="flex:1;text-align:center">📷 ${t('Foto aufnehmen')}<input type="file" accept="image/*" capture="environment" data-fotos hidden></label>
+      <p class="hinweis">${t('Reihenfolge')}: ${FOTO_KAT.map(c => (e.fotos || []).some(f => f.kat === c) ? `<s>${esc(t(c))}</s>` : esc(t(c))).join(' → ')}</p>
+      <div class="zeile"><label class="btn primaer" style="flex:1;text-align:center">📷 ${esc(t(nk))}<input type="file" accept="image/*" capture="environment" data-fotos hidden></label>
         <label class="btn" style="flex:1;text-align:center">${t('Aus Galerie')}<input type="file" accept="image/*" multiple data-fotos hidden></label></div>
       <div class="fotos">${(e.fotos || []).map(f => `<div class="foto"><img data-fid="${esc(f.id)}" alt="${esc(t(f.kat || 'Foto'))}">
-        <div class="fu"><select data-fkat="${esc(f.id)}" aria-label="${t('Kategorie')}">${FOTO_KAT.map(c => `<option value="${esc(c)}"${f.kat === c ? ' selected' : ''}>${esc(t(c))}</option>`).join('')}</select>
+        <div class="fu"><select data-fkat="${esc(f.id)}" aria-label="${t('Kategorie')}">${[...new Set([...FOTO_KAT, f.kat].filter(Boolean))].map(c => `<option value="${esc(c)}"${f.kat === c ? ' selected' : ''}>${esc(t(c))}</option>`).join('')}</select>
         <input type="text" data-ftext="${esc(f.id)}" value="${esc(f.text || '')}" placeholder="${t('Beschriftung')}">
         <button class="btn klein gefahr" data-fweg="${esc(f.id)}">${t('Löschen')}</button></div></div>`).join('')}</div></div>
-    <div class="karte"><h2>${t('Anlagenzustand am Brenner')}</h2>
+    <div class="karte"><h2>${t('Auffälligkeiten')}</h2>
+      ${AUFF.map(([g, liste]) => `<div class="zeile"><span class="lbl">${t(g)}</span>${liste.map(b => { const key = `${g}: ${b}`;
+        return `<button class="chip" data-auff="${esc(key)}" aria-pressed="${auff.has(key)}">${esc(t(b))}</button>`; }).join('')}</div>`).join('')}</div>
+    <div class="karte"><h2>${t('Brennerzustand')}</h2>
       <div class="zeile"><span class="lbl">${t('Kohle eigener Brenner')}</span>${dreiwert('kohle', e.kohle)}</div>
       <div class="zeile"><span class="lbl">${t('Öl eigene Lanze')}</span>${dreiwert('oel', e.oel)}</div>
       <div class="zeile"><span class="lbl">${t('Zustand')}</span><span class="zustand">${z ? `${z} · ${t(ZUSTAENDE[z])}` : '–'}</span></div>
-      <label class="feld"><span>${t('Last')} [%]</span><input type="text" inputmode="decimal" data-feld="last" value="${esc(e.last ?? '')}"></label></div>
-    <div class="karte"><h2>${t('Wächter vorher')}</h2><div class="zeile">${W_CHIPS.map(c => `<button class="chip" data-multi="wVor" data-wert="${esc(c)}" aria-pressed="${(e.wVor || []).includes(c)}">${esc(t(c))}</button>`).join('')}</div>
-      <h2 style="margin-top:10px">${t('Wächter nachher')}</h2><div class="zeile">${W_CHIPS_NACH.map(c => `<button class="chip" data-multi="wNach" data-wert="${esc(c)}" aria-pressed="${(e.wNach || []).includes(c)}">${esc(t(c))}</button>`).join('')}</div></div>
-    <div class="karte"><details${anzParam ? ' open' : ''}><summary>${t('Parameter vorher → nachher')}${anzParam ? ` (${anzParam} ${t('geändert')})` : ''}</summary>
-      <table class="ptab"><thead><tr><th>${t('Parameter')}</th><th>${t('vorher')}</th><th>${t('nachher')}</th></tr></thead><tbody>${PARAMS.map(pZeile).join('')}</tbody></table></details></div>
+      <div class="zeile"><span class="lbl">${t('Signal Flammenwächter')}</span>${[['true', 'Flamme an'], ['false', 'Flamme aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="signal" data-wert="${w}" aria-pressed="${String(e.signal ?? null) === w}">${t(l)}</button>`).join('')}</div></div>
     <div class="karte">
-      <label class="feld"><span>${t('Befund')}</span><textarea data-feld="befund">${esc(e.befund || '')}</textarea></label>
-      <label class="feld"><span>${t('Maßnahme')}</span><textarea data-feld="massnahme">${esc(e.massnahme || '')}</textarea></label>
-      <div class="zeile">${chips('mStatus', ['offen', 'erledigt', 'Kunde'], e.mStatus, '', w => t(w))}</div>
       <label class="feld"><span>${t('Notiz')}</span><textarea data-feld="notiz">${esc(e.notiz || '')}</textarea></label>
-      <label class="feld"><span>${t('Logdatei (Name)')}</span><input type="text" data-feld="logdatei" value="${esc(e.logdatei || '')}" placeholder="z. B. u1-11 coal"></label>
-      <p class="hinweis">${esc(e.person)} · ${esc(e.geraet)} · ${esc(e.id)}</p>
+      <label class="feld"><span>${t('Logdatei (Name)')}</span><input type="text" data-feld="logdatei" value="${esc(e.logdatei || '')}" placeholder="z. B. u1-11 coal"></label></div>
+    <div class="karte"><h2>${t('Hardware-Einstellungen')} <small class="hinweis">(${t('im Gerät, gelten für beide Kanäle')})</small></h2>
+      <table class="ptab">${kopf}<tbody>${PARAMS_HW.map(pZeile).join('')}</tbody></table></div>
+    <div class="karte"><details${anzSw ? ' open' : ''}><summary>${t('Software-Einstellungen (CFC-COM)')}${anzSw ? ` (${anzSw} ${t('geändert')})` : ''}</summary>
+      <table class="ptab">${kopf}<tbody>
+        <tr class="gruppe"><td colspan="3">${t('Satz 1 (Kanal 1, ohne 24 V)')}</td></tr>${SATZ(1).map(pZeile).join('')}
+        <tr class="gruppe"><td colspan="3">${t('Satz 2 (Kanal 2, 24 V an Klemme 6)')}</td></tr>${SATZ(2).map(pZeile).join('')}
+        <tr class="gruppe"><td colspan="3">${t('Gemeinsam')}</td></tr>${PARAMS_SW_GEMEINSAM.map(pZeile).join('')}</tbody></table></details></div>
+    <div class="karte"><p class="hinweis">${esc(e.person)} · ${esc(e.geraet)} · ${esc(e.id)}</p>
       <button class="btn gefahr voll" data-akt="loeschen">${t('Löschen')}</button></div>`;
 }
 function einstHtml(){
@@ -282,6 +319,7 @@ function binden(){
         const eb = w === 'CF' ? CF_EBENEN : EBENEN, po = w === 'CF' ? CF_POS : POSITIONEN; if (!eb.includes(e.ebene)) e.ebene = ''; if (!po.includes(e.position)) e.position = ''; }
       speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-drei]').forEach(b => b.onclick = () => { e[b.dataset.drei] = JSON.parse(b.dataset.wert); speichernBald(e); zeichne(); });
+    app.querySelectorAll('[data-auff]').forEach(b => b.onclick = () => { const l = new Set(e.auff || []), w = b.dataset.auff; l.has(w) ? l.delete(w) : l.add(w); e.auff = [...l]; speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-multi]').forEach(b => b.onclick = () => { const f = b.dataset.multi, w = b.dataset.wert, l = new Set(e[f] || []); l.has(w) ? l.delete(w) : l.add(w); e[f] = [...l]; speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-feld]').forEach(el => el.oninput = () => { e[el.dataset.feld] = el.value; speichernBald(e); });
     app.querySelectorAll('[data-param]').forEach(el => el[el.tagName === 'SELECT' ? 'onchange' : 'oninput'] = () => { e.params = e.params || {}; const p = e.params[el.dataset.param] = e.params[el.dataset.param] || {};
@@ -304,7 +342,7 @@ async function aktion(a){
   if (a === 'neu'){ if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
     const jetzt = new Date().toISOString(), letzte = S.eintraege[0];
     const e = { id:neueId('E'), person:PERSON, geraet:GERAET, erstellt:jetzt, geaendert:jetzt, exportiert:null, zeit:jetztLokal(), tzMin:-new Date().getTimezoneOffset(),
-      unit:letzte?.unit || '', ebene:letzte?.ebene || '', position:'', typ:'', sensor:'', kohle:null, oel:null, last:letzte?.last || '', fotos:[], params:{} };
+      unit:letzte?.unit || '', ebene:letzte?.ebene || '', position:'', typ:'', sensor:'', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{} };
     S.eintraege.unshift(e); await speichernJetzt(e); S.aktiv = e.id; S.sicht = 'eintrag'; window.scrollTo(0, 0); return zeichne(); }
   if (a === 'zurueck' || a === 'fertig'){ const e = aktiv();
     if (e && S.sicht === 'eintrag'){ const fehlt = pflichtFehlt(e);
@@ -346,7 +384,7 @@ async function fotosDazu(e, files){
   for (const file of files){ const id = neueId('F'), v = await verkleinern(file);
     const aufgenommen = file.lastModified ? new Date(file.lastModified).toISOString() : new Date().toISOString();
     await dbPut('fotos', { id, eintrag:e.id, daten:v.daten, typ:v.typ });
-    (e.fotos = e.fotos || []).push({ id, kat: e.fotos.length ? 'Sonstiges' : 'Scanner gesamt', text:'', aufgenommen, w:v.w, h:v.h, bytes:v.daten.byteLength }); }
+    (e.fotos = e.fotos || []).push({ id, kat:naechsteKat(e), text:'', aufgenommen, w:v.w, h:v.h, bytes:v.daten.byteLength }); }
   await speichernJetzt(Object.assign(e, { geaendert:new Date().toISOString() })); zeichne();
 }
 
@@ -417,7 +455,7 @@ async function exportieren(){
     <button class="btn voll${kannTeilen ? '' : ' primaer'}" data-x="laden" style="margin-top:8px">${t('Herunterladen')}</button>
     <button class="btn voll" data-x="zu" style="margin-top:8px">${t('Abbrechen')}</button></div>`;
   document.body.appendChild(d); S.paket = pk;
-  const fertig = async () => { d.remove(); for (const e of pk.liste){ e.exportiert = pk.stand; if (e.geaendert > pk.stand) e.geaendert = pk.stand; await dbPut('eintraege', e); }
+  const fertig = async () => { d.remove(); ls('fwf-letzterExport', pk.stand); for (const e of pk.liste){ e.exportiert = pk.stand; if (e.geaendert > pk.stand) e.geaendert = pk.stand; await dbPut('eintraege', e); }
     toast(`${t('Export erstellt')}: ${pk.liste.length}`); await laden(); zeichne(); };
   d.querySelector('[data-x="zu"]').onclick = () => d.remove();
   d.querySelector('[data-x="laden"]').onclick = () => { const u = URL.createObjectURL(pk.blob), a = document.createElement('a'); a.href = u; a.download = pk.name;
