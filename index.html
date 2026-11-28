@@ -55,6 +55,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{ outline:2px solid 
 .ptab{ width:100%; border-collapse:collapse; font-size:14px } .ptab td,.ptab th{ padding:3px 4px; border-bottom:1px solid var(--line); text-align:left }
 .ptab th{ color:var(--muted); font-weight:500 } .ptab input,.ptab select{ min-height:38px; padding:4px 6px; font-size:16px }
 .ptab td:first-child{ width:38% } .ptab tr.gruppe td{ font-weight:700; color:var(--ink-2); padding-top:12px; border-bottom:2px solid var(--line) }
+.btn.aus{ opacity:.45 }
 .hw{ border-top:1px solid var(--line); padding:8px 0 4px } .hw:first-of-type{ border-top:0 } .hwname{ font-weight:600; margin:2px 0 }
 .hw.geaendert .hwname{ color:var(--accent) } .chip.gross{ min-height:48px; min-width:64px; font-size:16px; padding:8px 14px; border-radius:12px }
 .logo{ display:inline-flex; align-items:center; background:#fff; border-radius:8px; padding:5px 8px; flex:none } .logo svg{ height:16px; width:auto; display:block }
@@ -111,7 +112,7 @@ const EN = {
   'Pflichtangabe fehlt':'Required field missing', 'unvollständig':'incomplete',
   'Einträge ohne Unit oder Typ werden nicht exportiert – bitte ergänzen.':'entries without unit or type are not exported – please complete them.',
   'Neue Version geladen – App einmal schließen und neu öffnen.':'New version loaded – close and reopen the app once.',
-  'Reihenfolge':'Order', 'Zuerst':'First', 'Was?':'What?', 'oder eigene Beschreibung':'or own description', 'z. B. Kühlluftanschluss':'e.g. cooling air connection', 'Lanze':'Lance', 'Faserverbindung':'Fiber connection', 'Auffälligkeiten':'Findings', 'Flammenwächter':'Flame scanner',
+  'Reihenfolge':'Order', 'Zuerst':'First', 'Erst Motiv wählen':'Choose subject first', 'Version':'Version', 'Was?':'What?', 'oder eigene Beschreibung':'or own description', 'z. B. Kühlluftanschluss':'e.g. cooling air connection', 'Lanze':'Lance', 'Faserverbindung':'Fiber connection', 'Auffälligkeiten':'Findings', 'Flammenwächter':'Flame scanner',
   'extrem verschmutzt':'extremely dirty', 'Kabel nicht dicht angeschlossen':'cable not sealed / not tight', 'Leckage':'leakage', 'Fitting nicht passend':'fitting does not match',
   'gebrochen':'broken', 'undicht':'leaking', 'Brennerzustand':'Burner state', 'Signal Flammenwächter':'Flame scanner signal', 'Flamme an':'Flame on', 'Flamme aus':'Flame off',
   'Hardware-Einstellungen':'Hardware settings', 'im Gerät, gelten für beide Kanäle':'in the device, apply to both channels', 'Software-Einstellungen (CFC-COM)':'Software settings (CFC-COM)',
@@ -125,6 +126,7 @@ const EN = {
 };
 let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
 try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
+const APP_VERSION = '2026-11-29 01:04 - 413698'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
 const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const $ = (s, el = document) => el.querySelector(s);
@@ -246,6 +248,12 @@ const dreiwert = (feld, v) => [['true', 'an'], ['false', 'aus'], ['null', 'unbek
 const PFLICHT_FOTOS = ['Typenschild', 'Scanner gesamt'];
 const pflichtFotoFehlt = e => PFLICHT_FOTOS.find(k => !(e.fotos || []).some(f => f.kat === k));
 const naechsteKat = e => pflichtFotoFehlt(e) || S.fotoWahl || 'Sonstiges';
+// nach den Pflichtfotos erst fotografieren, wenn ein Motiv gewählt oder beschrieben ist (keine Vorauswahl)
+const motivBereit = e => !!(pflichtFotoFehlt(e) || S.fotoWahl || (S.fotoText || '').trim());
+const kameraText = e => motivBereit(e) ? '📷 ' + (pflichtFotoFehlt(e) ? t(pflichtFotoFehlt(e)) : ((S.fotoText || '').trim() || t(S.fotoWahl))) : '📷 ' + t('Erst Motiv wählen');
+function kameraZustand(app, e){ const ok = motivBereit(e);
+  for (const sel of ['[data-kamera]', '[data-galerie]']){ const l = app.querySelector(sel); if (!l) continue; l.classList.toggle('aus', !ok); const i = l.querySelector('input'); if (i) i.disabled = !ok;
+    if (sel === '[data-kamera]' && l.firstChild) l.firstChild.textContent = kameraText(e); } }
 const geaendertP = p => p && ((p.vor ?? '') !== '' || (p.nach ?? '') !== '');
 function eintragHtml(e){
   const cf = e.typ === 'CF', k = kurzname(e), m = muehle(e), z = zustandVon(e), nk = naechsteKat(e);
@@ -267,8 +275,8 @@ function eintragHtml(e){
       ${pflichtFotoFehlt(e) ? `<p class="hinweis">${t('Zuerst')}: ${PFLICHT_FOTOS.map(c => (e.fotos || []).some(f => f.kat === c) ? `<s>${esc(t(c))}</s>` : esc(t(c))).join(' → ')}</p>`
         : `<div class="zeile"><span class="lbl">${t('Was?')}</span>${FOTO_KAT.slice(2).map(c => `<button class="chip" data-fwahl="${esc(c)}" aria-pressed="${S.fotoWahl === c}">${esc(t(c))}</button>`).join('')}</div>
         <label class="feld"><span>${t('oder eigene Beschreibung')}</span><input type="text" id="fotoText" value="${esc(S.fotoText || '')}" placeholder="${t('z. B. Kühlluftanschluss')}"></label>`}
-      <div class="zeile"><label class="btn primaer" style="flex:1;text-align:center">📷 ${esc(pflichtFotoFehlt(e) ? t(nk) : (S.fotoText || t(nk)))}<input type="file" accept="image/*" capture="environment" data-fotos hidden></label>
-        <label class="btn" style="flex:1;text-align:center">${t('Aus Galerie')}<input type="file" accept="image/*" multiple data-fotos hidden></label></div>
+      <div class="zeile"><label class="btn primaer" data-kamera style="flex:1;text-align:center">${esc(kameraText(e))}<input type="file" accept="image/*" capture="environment" data-fotos hidden></label>
+        <label class="btn" data-galerie style="flex:1;text-align:center">${t('Aus Galerie')}<input type="file" accept="image/*" multiple data-fotos hidden></label></div>
       <div class="fotos">${(e.fotos || []).map(f => `<div class="foto"><img data-fid="${esc(f.id)}" alt="${esc(t(f.kat || 'Foto'))}">
         <div class="fu"><select data-fkat="${esc(f.id)}" aria-label="${t('Kategorie')}">${[...new Set([...FOTO_KAT, f.kat].filter(Boolean))].map(c => `<option value="${esc(c)}"${f.kat === c ? ' selected' : ''}>${esc(t(c))}</option>`).join('')}</select>
         <input type="text" data-ftext="${esc(f.id)}" value="${esc(f.text || '')}" placeholder="${t('Beschriftung')}">
@@ -299,7 +307,7 @@ function eintragHtml(e){
 function einstHtml(){
   return `<div class="karte"><h2>${t('Einstellungen')}</h2>
       <label class="feld"><span>${t('Ihr Name (steht in jedem Eintrag)')}</span><input type="text" id="eName" value="${esc(PERSON)}" autocomplete="name"></label>
-      <p class="hinweis">${t('Gerätekennung')}: ${esc(GERAET)}</p>
+      <p class="hinweis">${t('Gerätekennung')}: ${esc(GERAET)} · ${t('Version')}: ${esc(APP_VERSION)}</p>
       <div class="zeile"><span class="lbl">Theme</span>${['auto', 'light', 'dark'].map(w => `<button class="chip" data-thema="${w}" aria-pressed="${(ls('fwf-thema') || 'auto') === w}">${w}</button>`).join('')}</div></div>
     <div class="karte"><h2>${t('Export')}</h2><p class="hinweis">${t('Beim Export werden Fotos und Angaben als eine ZIP-Datei geteilt (WhatsApp, Mail, OneDrive …).')}</p>
       <div class="zeile"><span class="lbl">${t('Was')}</span>${[['neu', 'nur neue und geänderte'], ['alle', 'alles']].map(([w, l]) => `<button class="chip" data-emodus="${w}" aria-pressed="${S.exportModus === w}">${t(l)}</button>`).join('')}</div>
@@ -329,7 +337,9 @@ function binden(){
     app.querySelectorAll('[data-hw]').forEach(b => b.onclick = () => { e.params = e.params || {}; const k = b.dataset.hw, p = e.params[k] = e.params[k] || {}, s = b.dataset.seite;
       p[s] = p[s] === b.dataset.wert ? '' : b.dataset.wert; if (!geaendertP(p)) delete e.params[k]; speichernBald(e); zeichne(); }); // nochmal tippen = abwählen
     app.querySelectorAll('[data-fwahl]').forEach(b => b.onclick = () => { S.fotoWahl = S.fotoWahl === b.dataset.fwahl ? null : b.dataset.fwahl; zeichne(); });
-    const ft = $('#fotoText', app); if (ft) ft.oninput = () => { S.fotoText = ft.value; const l = app.querySelector('label.btn.primaer'); if (l && l.firstChild) l.firstChild.textContent = '📷 ' + (ft.value || t(naechsteKat(e))); };
+    const ft = $('#fotoText', app); if (ft) ft.oninput = () => { S.fotoText = ft.value; kameraZustand(app, e); };
+    kameraZustand(app, e);
+    app.querySelectorAll('[data-kamera], [data-galerie]').forEach(l => l.addEventListener('click', ev => { if (!motivBereit(e)){ ev.preventDefault(); toast(t('Erst Motiv wählen')); } }));
     app.querySelectorAll('[data-auff]').forEach(b => b.onclick = () => { const l = new Set(e.auff || []), w = b.dataset.auff; l.has(w) ? l.delete(w) : l.add(w); e.auff = [...l]; speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-multi]').forEach(b => b.onclick = () => { const f = b.dataset.multi, w = b.dataset.wert, l = new Set(e[f] || []); l.has(w) ? l.delete(w) : l.add(w); e[f] = [...l]; speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-feld]').forEach(el => el.oninput = () => { e[el.dataset.feld] = el.value; speichernBald(e); });
@@ -391,13 +401,13 @@ async function verkleinern(file){
   } catch(err){ return { daten: await file.arrayBuffer(), typ:file.type || 'image/jpeg', w:0, h:0 }; } // Original behalten
 }
 async function fotosDazu(e, files){
-  toast(t('Fotos werden verkleinert …'));
+  toast(t('Fotos werden verkleinert …')); let freiGenutzt = false;
   for (const file of files){ const id = neueId('F'), v = await verkleinern(file);
     const aufgenommen = file.lastModified ? new Date(file.lastModified).toISOString() : new Date().toISOString();
     await dbPut('fotos', { id, eintrag:e.id, daten:v.daten, typ:v.typ });
-    const frei = !pflichtFotoFehlt(e);
-    (e.fotos = e.fotos || []).push({ id, kat:naechsteKat(e), text: frei ? (S.fotoText || '') : '', aufgenommen, w:v.w, h:v.h, bytes:v.daten.byteLength }); }
-  if (!pflichtFotoFehlt(e)){ S.fotoText = ''; } // Beschreibung gilt nur für dieses Foto, gewählter Vorschlag bleibt
+    const frei = !pflichtFotoFehlt(e); if (frei) freiGenutzt = true;
+    (e.fotos = e.fotos || []).push({ id, kat:naechsteKat(e), text: frei ? (S.fotoText || '').trim() : '', aufgenommen, w:v.w, h:v.h, bytes:v.daten.byteLength }); }
+  if (freiGenutzt){ S.fotoText = ''; S.fotoWahl = null; } // freies Motiv gilt nur für diese Aufnahme, danach neu wählen
   await speichernJetzt(Object.assign(e, { geaendert:new Date().toISOString() })); zeichne();
 }
 
