@@ -65,7 +65,7 @@ header h1 small{ font-weight:500; color:var(--muted) } .ptab tr.geaendert td:fir
 .hinweis{ font-size:13px; color:var(--muted) } .warnung{ background:#fde68a33; border:1px solid var(--warn); border-radius:10px; padding:10px; font-size:14px; margin:0 0 12px }
 details summary{ cursor:pointer; min-height:36px; display:flex; align-items:center; font-weight:600; color:var(--ink-2) }
 .zustand{ font-weight:700 }
-.zeile.fehlt{ outline:2px solid var(--crit); outline-offset:3px; border-radius:8px } .zeile.fehlt .lbl{ color:var(--crit); font-weight:700 }
+.zeile.fehlt, .hw.fehlt{ outline:2px solid var(--crit); outline-offset:3px; border-radius:8px } .hw.fehlt .hwname{ color:var(--crit) } .zeile.fehlt .lbl{ color:var(--crit); font-weight:700 }
 .rot{ color:var(--crit); font-weight:600 } .leer{ color:var(--muted); text-align:center; padding:24px 0 }
 .toast{ position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 14px; border-radius:20px; font-size:14px; z-index:9; opacity:0; transition:opacity .2s; pointer-events:none }
 .toast.an{ opacity:1 }
@@ -82,6 +82,15 @@ details summary{ cursor:pointer; min-height:36px; display:flex; align-items:cent
 'use strict';
 /* ===================== Sprache ===================== */
 const EN = {
+  'Innenansicht':'Inside view', 'Meine Einträge':'My entries', 'Aufnahme fehlt':'Inspection missing', 'Hardware fehlt':'Hardware missing', 'Alle Positionen':'All positions',
+  'Keine Aufgabenliste geladen':'No task list loaded', 'Stand der Aufgabenliste':'Task list as of', 'Positionen':'positions', 'Antippen öffnet bzw. legt den Eintrag an.':'Tap to open or create the entry.',
+  'vollständig':'complete', 'in Arbeit (hier)':'in progress (here)', 'erledigt hier – exportieren':'done here – export', 'Hardware + Foto innen':'hardware + inside photo', 'Hardware bekannt':'hardware known',
+  'Nichts offen.':'Nothing open.', 'nur Hardware':'hardware only', 'Ansicht':'View', 'Aufgabenliste':'Task list', 'Stand':'As of', 'Jetzt abrufen':'Fetch now',
+  'Aufgabenliste aus Datei laden':'Load task list from file', 'Aufgabenliste geladen':'Task list loaded', 'Aufgabenliste aktualisiert':'Task list updated', 'Aufgabenliste ist aktuell':'Task list is up to date',
+  'Abruf nicht möglich (kein Netz oder keine Liste)':'Fetch not possible (no network or no list)', 'Noch offen':'Still open',
+  'Trotzdem zurück? Der Eintrag bleibt als unvollständig markiert.':'Go back anyway? The entry stays marked incomplete.',
+  'Pflichtangabe: je Einstellung den vorgefundenen Wert (vorher) wählen, bei Änderung zusätzlich nachher.':'Mandatory: select the value found (before) for each setting; if changed, also after.',
+  'Die Liste kommt mit der App (bei Netz automatisch) und zeigt, welche Scanner noch aufgenommen werden müssen und wo die Hardware fehlt.':'The list comes with the app (automatically when online) and shows which scanners still need to be inspected and where the hardware is missing.',
   'Flammenwächter Fotos':'Flame scanner photos', 'Neuer Eintrag':'New entry', 'Export':'Export', 'Einträge':'entries', 'Fotos':'Photos', 'Foto':'photo',
   'noch nicht exportiert':'not exported yet', 'alle exportiert':'all exported', 'Noch keine Einträge. Mit „Neuer Eintrag“ beginnen.':'No entries yet. Start with “New entry”.',
   'Wächter':'Scanner', 'Unit':'Unit', 'Ebene':'Elevation', 'Position':'Position', 'Typ':'Type', 'Sensor':'Sensor', 'Kohle':'Coal', 'Öl':'Oil', 'Gesamtflamme':'Common flame',
@@ -126,7 +135,7 @@ const EN = {
 };
 let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
 try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
-const APP_VERSION = '2026-11-29 18:48 - 31a0e7'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
+const APP_VERSION = '2026-11-30 02:23 - 0b8d36'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
 const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const $ = (s, el = document) => el.querySelector(s);
@@ -145,7 +154,7 @@ function kurzname(e){
 const ZUSTAENDE = { A:'alles aus (Nachbarn an)', B:'nur Öl', C:'Öl + Kohle', D:'nur Kohle' };
 function zustandVon(e){ const k = e.kohle, o = e.oel; if (k == null || o == null) return ''; return k ? (o ? 'C' : 'D') : (o ? 'B' : 'A'); }
 // Fotos in dieser Reihenfolge; „Foto aufnehmen“ schlägt die nächste fehlende Kategorie vor
-const FOTO_KAT = ['Typenschild', 'Scanner gesamt', 'Lanze', 'Faserverbindung', 'Software-Parameter', 'Sonstiges'];
+const FOTO_KAT = ['Typenschild', 'Scanner gesamt', 'Innenansicht', 'Lanze', 'Faserverbindung', 'Software-Parameter', 'Sonstiges'];
 // Auffälligkeiten je Bauteil (Mehrfachauswahl, gespeichert als „Gruppe: Befund“)
 const AUFF = [['Flammenwächter', ['extrem verschmutzt', 'Kabel nicht dicht angeschlossen']], ['Lanze', ['Leckage', 'Fitting nicht passend']],
   ['Faserverbindung', ['gebrochen', 'undicht']]];
@@ -234,20 +243,58 @@ function listeHtml(){
   // Erinnerung: nicht exportierte Einträge, letzter Export älter als 3 h oder ab 5 offenen Einträgen
   const le = ls('fwf-letzterExport'), alt = !le || Date.now() - Date.parse(le) > 3 * 3600e3;
   const erinnern = neu && (alt || neu >= 5) ? `<div class="warnung">${neu} ${t('Einträge')} ${t('noch nicht gesichert – bitte exportieren')} (${t('letzter Export')}: ${le ? esc(new Date(le).toLocaleString(LANG === 'de' ? 'de-DE' : 'en-GB', { dateStyle:'short', timeStyle:'short' })) : t('noch nie')}). <button class="btn klein" data-akt="export">${t('Export')}</button></div>` : '';
-  return `${warn}${ohneName}${erinnern}
+  const aufgN = m => (AUFG?.positionen || []).filter(a => (!S.filter || a.unit === S.filter) && aufgOffen(a, m)).length;
+  const modi = `<div class="zeile" role="group" aria-label="${t('Ansicht')}"><button class="chip" data-lmodus="" aria-pressed="${!S.lmodus}">${t('Meine Einträge')}</button>
+    ${AUFG ? `<button class="chip" data-lmodus="aufnahme" aria-pressed="${S.lmodus === 'aufnahme'}">${t('Aufnahme fehlt')} (${aufgN('aufnahme')})</button>
+    <button class="chip" data-lmodus="hw" aria-pressed="${S.lmodus === 'hw'}">${t('Hardware fehlt')} (${aufgN('hw')})</button>
+    <button class="chip" data-lmodus="alle" aria-pressed="${S.lmodus === 'alle'}">${t('Alle Positionen')}</button>` : `<span class="hinweis">${t('Keine Aufgabenliste geladen')}</span>`}</div>`;
+  if (S.lmodus && AUFG) return `${warn}${ohneName}${erinnern}${modi}
+    <div class="zeile" role="group" aria-label="${t('Filter')}">${['', ...UNITS].map(u => `<button class="chip" data-filter="${u}" aria-pressed="${S.filter === u}">${u || t('alle')}</button>`).join('')}</div>
+    ${aufgabenHtml()}`;
+  return `${warn}${ohneName}${erinnern}${modi}
     <div class="zeile"><span class="hinweis" style="flex:1">${S.eintraege.length} ${t('Einträge')} · ${nf} ${t('Fotos')} · ${neu ? `${neu} ${t('noch nicht exportiert')}` : t('alle exportiert')}</span></div>
     <div class="zeile" role="group" aria-label="${t('Filter')}">${['', ...UNITS].map(u => `<button class="chip" data-filter="${u}" aria-pressed="${S.filter === u}">${u || t('alle')}</button>`).join('')}</div>
     <div class="liste">${liste.map(e => { const k = kurzname(e), z = zustandVon(e), m = muehle(e);
       return `<button class="eintrag" data-oeffnen="${esc(e.id)}"><span class="punkt${istNeu(e) ? '' : ' ok'}" title="${istNeu(e) ? t('noch nicht exportiert') : t('alle exportiert')}"></span>
         <span class="txt"><div class="name">${esc(k || t('ohne Wächter'))}${m ? ` <small class="hinweis">${t('Mühle')} ${m}</small>` : ''}${z ? ` <small class="hinweis">· ${z}</small>` : ''}</div>
-        <div class="meta">${pflichtFehlt(e).length ? `<span class="rot">${t('unvollständig')}</span> · ` : ''}${esc(zeitText(e.zeit))} · ${(e.fotos || []).length} ${t('Fotos')} · ${esc(e.person)}</div>
+        <div class="meta">${pflichtFehlt(e).length || offenFuerFertig(e).length ? `<span class="rot">${t('unvollständig')}</span> · ` : ''}${e.aufgabe === 'hw' ? `${t('nur Hardware')} · ` : ''}${esc(zeitText(e.zeit))} · ${(e.fotos || []).length} ${t('Fotos')} · ${esc(e.person)}</div>
         ${(e.auff || []).length || e.notiz ? `<div class="meta">${esc([...(e.auff || []).map(a => t(a.split(': ')[1] || a)), e.notiz].filter(Boolean).join(' · '))}</div>` : ''}</span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Noch keine Einträge. Mit „Neuer Eintrag“ beginnen.')}</p>`}</div>`;
+}
+// offen je Ansicht: Aufnahme fehlt = keine Begehung; Hardware fehlt = Begehung da, Hochpass/Abschaltzeit unbekannt (bzw. Aufnahme fehlt und HW unbekannt)
+function aufgOffen(a, m){ const st = posStatus(a).s; if (m === 'alle') return true; if (st === 'hier') return false;
+  return m === 'aufnahme' ? !a.aufnahme : !a.hw; }
+function aufgabenHtml(){
+  const liste = (AUFG.positionen || []).filter(a => (!S.filter || a.unit === S.filter) && aufgOffen(a, S.lmodus));
+  return `<p class="hinweis">${t('Stand der Aufgabenliste')}: ${esc(zeitText((AUFG.stand || '').slice(0, 16)))} · ${liste.length} ${t('Positionen')}. ${t('Antippen öffnet bzw. legt den Eintrag an.')}</p>
+    <div class="liste">${liste.map(a => { const st = posStatus(a), [txt, kl] = STATUS_TXT[st.s], m = muehle(a);
+      return `<button class="eintrag" data-aufg="${esc(a.k)}"><span class="punkt${st.s === 'hier' || st.s === 'ok' ? ' ok' : ''}"></span>
+        <span class="txt"><div class="name">${esc(a.k)}${m ? ` <small class="hinweis">${t('Mühle')} ${m}</small>` : ''}</div>
+        <div class="meta"><span class="${kl === 'rot' ? 'rot' : ''}">${t(txt)}</span>${a.aufnahme && !a.hw && st.s !== 'hier' ? ` · ${t('Hardware + Foto innen')}` : ''}${!a.aufnahme && a.hw ? ` · ${t('Hardware bekannt')}` : ''}</div></span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Nichts offen.')}</p>`}</div>`;
 }
 const chips = (feld, werte, aktivW, kl = '', lbl = w => w) => werte.map(w => `<button class="chip ${kl}" data-setze="${feld}" data-wert="${esc(w)}" aria-pressed="${String(aktivW) === String(w)}">${esc(lbl(w))}</button>`).join('');
 const dreiwert = (feld, v) => [['true', 'an'], ['false', 'aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="${feld}" data-wert="${w}" aria-pressed="${String(v ?? null) === w}">${t(l)}</button>`).join('');
 // erst Typenschild und Scanner gesamt fest, danach frei: gewählter Vorschlag (S.fotoWahl) oder eigene Beschreibung (S.fotoText)
 const PFLICHT_FOTOS = ['Typenschild', 'Scanner gesamt'];
-const pflichtFotoFehlt = e => PFLICHT_FOTOS.find(k => !(e.fotos || []).some(f => f.kat === k));
+// Aufgabenliste (Philipp, 2026-11-30): erzeugt die Logs-App aus allen Exporten, liegt als aufgaben.json neben der App (Web-Paket)
+// oder wird in den Einstellungen geladen. Je Position: aufnahme (Begehung vorhanden), hw (Hochpass und Abschaltzeit bekannt).
+let AUFG = null; try { AUFG = JSON.parse(ls('fwf-aufgaben') || 'null'); } catch(e){ AUFG = null; }
+const aufgVon = k => (AUFG?.positionen || []).find(p => p.k === k) || null;
+const hwBekannt = e => { const a = aufgVon(kurzname(e)); return !!(a && a.hw); };
+// neue Einträge (pflichtHw): Hardware Pflicht; Foto vom Inneren Pflicht, solange die Hardware der Position nicht bekannt ist
+const innenNoetig = e => e.aufgabe === 'hw' || (!!e.pflichtHw && !hwBekannt(e));
+const pflichtFotos = e => e.aufgabe === 'hw' ? ['Innenansicht'] : [...PFLICHT_FOTOS, ...(innenNoetig(e) ? ['Innenansicht'] : [])];
+const pflichtFotoFehlt = e => pflichtFotos(e).find(k => !(e.fotos || []).some(f => f.kat === k));
+const hwFehlt = e => e.pflichtHw ? PARAMS_HW.filter(([k]) => { const p = (e.params || {})[k] || {}; return !p.vor && !p.nach; }).map(x => x[1]) : [];
+// Pflicht für „Fertig“: Hardware und – solange die Hardware der Position unbekannt ist – das Foto vom Inneren (Typenschild/Gesamtansicht bleiben Vorschlag)
+const offenFuerFertig = e => [...hwFehlt(e), ...(innenNoetig(e) && !(e.fotos || []).some(f => f.kat === 'Innenansicht') ? ['Foto Innenansicht'] : [])];
+// Status einer Position aus Aufgabenliste und eigenen Einträgen: erledigt (hier) / Aufnahme fehlt / Hardware fehlt / ok
+function posStatus(a){
+  const lok = S.eintraege.filter(e => kurzname(e) === a.k);
+  if (lok.some(e => !offenFuerFertig(e).length && (e.fotos || []).length && (a.aufnahme || e.aufgabe !== 'hw'))) return { s:'hier', lok };
+  if (lok.length) return { s:'arbeit', lok };
+  return { s:!a.aufnahme ? 'fehlt' : !a.hw ? 'hw' : 'ok', lok };
+}
+const STATUS_TXT = { fehlt:['Aufnahme fehlt', 'rot'], hw:['Hardware fehlt', 'gelb'], ok:['vollständig', 'ok'], arbeit:['in Arbeit (hier)', 'gelb'], hier:['erledigt hier – exportieren', 'ok'] };
 const naechsteKat = e => pflichtFotoFehlt(e) || S.fotoWahl || 'Sonstiges';
 // nach den Pflichtfotos erst fotografieren, wenn ein Motiv gewählt oder beschrieben ist (keine Vorauswahl)
 const motivBereit = e => !!(pflichtFotoFehlt(e) || S.fotoWahl || (S.fotoText || '').trim());
@@ -273,7 +320,7 @@ function eintragHtml(e){
       <div class="zeile"><span class="lbl">${t('Position')}</span>${chips('position', cf ? cfPos(e.ebene) : POSITIONEN, e.position)}</div>
       <label class="feld"><span>${t('Zeit')}</span><input type="datetime-local" data-feld="zeit" value="${esc(e.zeit)}"></label></div>
     <div class="karte"><h2>${t('Fotos')} (${(e.fotos || []).length})</h2>
-      ${pflichtFotoFehlt(e) ? `<p class="hinweis">${t('Zuerst')}: ${PFLICHT_FOTOS.map(c => (e.fotos || []).some(f => f.kat === c) ? `<s>${esc(t(c))}</s>` : esc(t(c))).join(' → ')}</p>`
+      ${pflichtFotoFehlt(e) ? `<p class="hinweis">${t('Zuerst')}: ${pflichtFotos(e).map(c => (e.fotos || []).some(f => f.kat === c) ? `<s>${esc(t(c))}</s>` : esc(t(c))).join(' → ')}</p>`
         : `<div class="zeile"><span class="lbl">${t('Was?')}</span>${FOTO_KAT.slice(2).map(c => `<button class="chip" data-fwahl="${esc(c)}" aria-pressed="${S.fotoWahl === c}">${esc(t(c))}</button>`).join('')}</div>
         <label class="feld"><span>${t('oder eigene Beschreibung')}</span><input type="text" id="fotoText" value="${esc(S.fotoText || '')}" placeholder="${t('z. B. Kühlluftanschluss')}"></label>`}
       <div class="zeile"><label class="btn primaer" data-kamera style="flex:1;text-align:center">${esc(kameraText(e))}<input type="file" accept="image/*" capture="environment" data-fotos hidden></label>
@@ -282,26 +329,27 @@ function eintragHtml(e){
         <div class="fu"><select data-fkat="${esc(f.id)}" aria-label="${t('Kategorie')}">${[...new Set([...FOTO_KAT, f.kat].filter(Boolean))].map(c => `<option value="${esc(c)}"${f.kat === c ? ' selected' : ''}>${esc(t(c))}</option>`).join('')}</select>
         <input type="text" data-ftext="${esc(f.id)}" value="${esc(f.text || '')}" placeholder="${t('Beschriftung')}">
         <button class="btn klein gefahr" data-fweg="${esc(f.id)}">${t('Löschen')}</button></div></div>`).join('')}</div></div>
-    <div class="karte"><h2>${t('Auffälligkeiten')}</h2>
+    ${e.aufgabe === 'hw' ? '' : `<div class="karte"><h2>${t('Auffälligkeiten')}</h2>
       ${AUFF.map(([g, liste]) => `<div class="zeile"><span class="lbl">${t(g)}</span>${liste.map(b => { const key = `${g}: ${b}`;
         return `<button class="chip" data-auff="${esc(key)}" aria-pressed="${auff.has(key)}">${esc(t(b))}</button>`; }).join('')}</div>`).join('')}</div>
     <div class="karte"><h2>${t('Brennerzustand')}</h2>
       <div class="zeile"><span class="lbl">${t('Kohle eigener Brenner')}</span>${dreiwert('kohle', e.kohle)}</div>
       <div class="zeile"><span class="lbl">${t('Öl eigene Lanze')}</span>${dreiwert('oel', e.oel)}</div>
       <div class="zeile"><span class="lbl">${t('Zustand')}</span><span class="zustand">${z ? `${z} · ${t(ZUSTAENDE[z])}` : '–'}</span></div>
-      <div class="zeile"><span class="lbl">${t('Signal Flammenwächter')}</span>${[['true', 'Flamme an'], ['false', 'Flamme aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="signal" data-wert="${w}" aria-pressed="${String(e.signal ?? null) === w}">${t(l)}</button>`).join('')}</div></div>
+      <div class="zeile"><span class="lbl">${t('Signal Flammenwächter')}</span>${[['true', 'Flamme an'], ['false', 'Flamme aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="signal" data-wert="${w}" aria-pressed="${String(e.signal ?? null) === w}">${t(l)}</button>`).join('')}</div></div>`}
     <div class="karte">
       <label class="feld"><span>${t('Notiz')}</span><textarea data-feld="notiz">${esc(e.notiz || '')}</textarea></label>
     </div>
-    <div class="karte"><h2>${t('Hardware-Einstellungen')} <small class="hinweis">(${t('im Gerät, gelten für beide Kanäle')})</small></h2>
+    <div class="karte"><h2>${t('Hardware-Einstellungen')}${e.pflichtHw ? ' *' : ''} <small class="hinweis">(${t('im Gerät, gelten für beide Kanäle')})</small></h2>
+      ${e.pflichtHw ? `<p class="hinweis">${t('Pflichtangabe: je Einstellung den vorgefundenen Wert (vorher) wählen, bei Änderung zusätzlich nachher.')}</p>` : ''}
       ${PARAMS_HW.map(([key, lbl, opt, anz]) => { const p = (e.params || {})[key] || {};
-        return `<div class="hw${geaendertP(p) ? ' geaendert' : ''}"><div class="hwname">${t(lbl)}</div>${['vor', 'nach'].map(s => `<div class="zeile"><span class="lbl">${t(s === 'vor' ? 'vorher' : 'nachher')}</span>${opt.map((o, i) =>
+        return `<div class="hw${geaendertP(p) ? ' geaendert' : ''}${S.pflichtZeigen && e.pflichtHw && !p.vor && !p.nach ? ' fehlt' : ''}"><div class="hwname">${t(lbl)}${e.pflichtHw ? ' *' : ''}</div>${['vor', 'nach'].map(s => `<div class="zeile"><span class="lbl">${t(s === 'vor' ? 'vorher' : 'nachher')}</span>${opt.map((o, i) =>
           `<button class="chip gross" data-hw="${key}" data-seite="${s}" data-wert="${esc(o)}" aria-pressed="${p[s] === o}">${esc(t(anz ? anz[i] : o))}</button>`).join('')}</div>`).join('')}</div>`; }).join('')}</div>
-    <div class="karte"><details${anzSw ? ' open' : ''}><summary>${t('Software-Einstellungen (CFC-COM)')}${anzSw ? ` (${anzSw} ${t('geändert')})` : ''}</summary>
+    ${e.aufgabe === 'hw' ? '' : `<div class="karte"><details${anzSw ? ' open' : ''}><summary>${t('Software-Einstellungen (CFC-COM)')}${anzSw ? ` (${anzSw} ${t('geändert')})` : ''}</summary>
       <table class="ptab">${kopf}<tbody>
         <tr class="gruppe"><td colspan="3">${t('Satz 1 (Kanal 1, ohne 24 V)')}</td></tr>${SATZ(1).map(pZeile).join('')}
         <tr class="gruppe"><td colspan="3">${t('Satz 2 (Kanal 2, 24 V an Klemme 6)')}</td></tr>${SATZ(2).map(pZeile).join('')}
-        <tr class="gruppe"><td colspan="3">${t('Gemeinsam')}</td></tr>${PARAMS_SW_GEMEINSAM.map(pZeile).join('')}</tbody></table></details></div>
+        <tr class="gruppe"><td colspan="3">${t('Gemeinsam')}</td></tr>${PARAMS_SW_GEMEINSAM.map(pZeile).join('')}</tbody></table></details></div>`}
     <div class="karte"><p class="hinweis">${esc(e.person)} · ${esc(e.geraet)} · ${esc(e.id)}</p>
       <button class="btn gefahr voll" data-akt="loeschen">${t('Löschen')}</button></div>`;
 }
@@ -314,6 +362,9 @@ function einstHtml(){
       <div class="zeile"><span class="lbl">${t('Was')}</span>${[['neu', 'nur neue und geänderte'], ['alle', 'alles']].map(([w, l]) => `<button class="chip" data-emodus="${w}" aria-pressed="${S.exportModus === w}">${t(l)}</button>`).join('')}</div>
       <button class="btn primaer voll" data-akt="export">${t('Exportieren')}</button>
       <label class="btn voll" style="margin-top:8px;display:flex;align-items:center;justify-content:center">${t('Import (Export eines anderen Handys)')}<input type="file" accept=".zip,application/zip" data-import hidden></label></div>
+    <div class="karte"><h2>${t('Aufgabenliste')}</h2><p class="hinweis">${AUFG ? `${t('Stand')}: ${esc(zeitText((AUFG.stand || '').slice(0, 16)))} · ${(AUFG.positionen || []).length} ${t('Positionen')}` : t('Keine Aufgabenliste geladen')}. ${t('Die Liste kommt mit der App (bei Netz automatisch) und zeigt, welche Scanner noch aufgenommen werden müssen und wo die Hardware fehlt.')}</p>
+      <button class="btn voll" data-akt="aufgAbruf">${t('Jetzt abrufen')}</button>
+      <label class="btn voll" style="margin-top:8px;display:flex;align-items:center;justify-content:center">${t('Aufgabenliste aus Datei laden')}<input type="file" accept=".json,application/json" data-aufgdatei hidden></label></div>
     <div class="karte"><h2>${t('Speicher')}</h2><p class="hinweis" id="speicherInfo">${t('Daten bleiben nur auf diesem Handy, bis sie exportiert werden.')}</p>
       <button class="btn gefahr voll" data-akt="allesLoeschen">${t('Alle Daten auf diesem Handy löschen')}</button></div>`;
 }
@@ -327,6 +378,8 @@ function binden(){
   const app = $('#app');
   document.querySelectorAll('[data-akt]').forEach(b => b.onclick = () => aktion(b.dataset.akt));
   app.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; zeichne(); });
+  app.querySelectorAll('[data-lmodus]').forEach(b => b.onclick = () => { S.lmodus = b.dataset.lmodus; ls('fwf-lmodus', S.lmodus); zeichne(); });
+  app.querySelectorAll('[data-aufg]').forEach(b => b.onclick = () => aufgabeOeffnen(b.dataset.aufg));
   app.querySelectorAll('[data-oeffnen]').forEach(b => b.onclick = () => { S.aktiv = b.dataset.oeffnen; S.sicht = 'eintrag'; S.fotoWahl = null; S.fotoText = ''; S.pflichtZeigen = pflichtFehlt(aktiv() || {}).length > 0; window.scrollTo(0, 0); zeichne(); });
   const e = aktiv();
   if (S.sicht === 'eintrag' && e){
@@ -358,6 +411,8 @@ function binden(){
     app.querySelectorAll('[data-emodus]').forEach(b => b.onclick = () => { S.exportModus = b.dataset.emodus; zeichne(); });
     app.querySelectorAll('[data-thema]').forEach(b => b.onclick = () => { ls('fwf-thema', b.dataset.thema); themaSetzen(); zeichne(); });
     const imp = app.querySelector('[data-import]'); if (imp) imp.onchange = async () => { const f = imp.files[0]; imp.value = ''; if (f) await importieren(f); };
+    const ad = app.querySelector('[data-aufgdatei]'); if (ad) ad.onchange = async () => { const f = ad.files[0]; ad.value = ''; if (!f) return;
+      try { await aufgabenSetzen(JSON.parse(await f.text())); toast(t('Aufgabenliste geladen')); } catch(err){ alert(t('Ungültige Datei') + ': ' + err.message); } };
     speicherInfo();
   }
 }
@@ -377,16 +432,39 @@ function vorschlagNeu(l){
   const p = weiter(POSITIONEN); if (p) return { unit, ebene, position:p, typ:'C' };
   const ie = EBENEN.indexOf(ebene); return ie >= 0 && ie < EBENEN.length - 1 ? { unit, ebene:EBENEN[ie + 1], position:POSITIONEN[0], typ:'C' } : { unit, ebene, position:'', typ:'' };
 }
+// Position aus der Aufgabenliste: vorhandenen eigenen Eintrag öffnen, sonst anlegen
+// (Aufnahme fehlt → vollständiger Eintrag; nur Hardware fehlt → Abfrage Hardware + Foto innen)
+async function aufgabeOeffnen(k){
+  if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
+  const a = aufgVon(k); if (!a) return; const lok = S.eintraege.filter(e => kurzname(e) === k);
+  let e = lok[0];
+  if (!e){ const jetzt = new Date().toISOString();
+    e = { id:neueId('E'), person:PERSON, geraet:GERAET, erstellt:jetzt, geaendert:jetzt, exportiert:null, zeit:jetztLokal(), tzMin:-new Date().getTimezoneOffset(),
+      unit:a.unit, ebene:a.ebene, position:a.position, typ:a.typ, sensor:a.typ === 'O' ? 'UV' : 'IR', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{},
+      pflichtHw:true, aufgabe:a.aufnahme ? 'hw' : 'komplett' };
+    S.eintraege.unshift(e); await speichernJetzt(e); }
+  S.fotoWahl = null; S.fotoText = ''; S.aktiv = e.id; S.sicht = 'eintrag'; S.pflichtZeigen = false; window.scrollTo(0, 0); zeichne();
+}
+async function aufgabenSetzen(j){ if (!j || j.art !== 'Scanner Check Aufgaben') throw new Error('keine Aufgabenliste'); AUFG = j; ls('fwf-aufgaben', JSON.stringify(j)); zeichne(); }
+async function aufgabenAbrufen(){ // liegt neben der App (Web-Paket); ohne Netz gilt die zuletzt geladene Liste
+  if (!/^https?:$/.test(location.protocol)) return false;
+  try { const r = await fetch('aufgaben.json', { cache:'no-store' }); if (!r.ok) return false; const j = await r.json();
+    if (!AUFG || (j.stand || '') !== (AUFG.stand || '')){ await aufgabenSetzen(j); toast(t('Aufgabenliste aktualisiert')); } return true; } catch(e){ return false; }
+}
 async function aktion(a){
   if (a === 'neu'){ if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
     const jetzt = new Date().toISOString(), letzte = S.eintraege[0], vor = vorschlagNeu(letzte);
     const e = { id:neueId('E'), person:PERSON, geraet:GERAET, erstellt:jetzt, geaendert:jetzt, exportiert:null, zeit:jetztLokal(), tzMin:-new Date().getTimezoneOffset(),
-      unit:vor.unit, ebene:vor.ebene, position:vor.position, typ:vor.typ, sensor:vor.typ ? (vor.typ === 'O' ? 'UV' : 'IR') : '', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{} };
+      unit:vor.unit, ebene:vor.ebene, position:vor.position, typ:vor.typ, sensor:vor.typ ? (vor.typ === 'O' ? 'UV' : 'IR') : '', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{}, pflichtHw:true, aufgabe:'komplett' };
     S.fotoWahl = null; S.fotoText = ''; S.eintraege.unshift(e); await speichernJetzt(e); S.aktiv = e.id; S.sicht = 'eintrag'; window.scrollTo(0, 0); return zeichne(); }
   if (a === 'zurueck' || a === 'fertig'){ const e = aktiv();
     if (e && S.sicht === 'eintrag'){ const fehlt = pflichtFehlt(e);
       if (eintragLeer(e) && (fehlt.length || a === 'zurueck')){ await dbWeg('eintraege', e.id); await laden(); S.sicht = 'liste'; S.pflichtZeigen = false; window.scrollTo(0, 0); return zeichne(); } // leer: verwerfen
       if (fehlt.length){ S.pflichtZeigen = true; window.scrollTo(0, 0); zeichne(); return alert(t('Pflichtangabe fehlt') + ': ' + fehlt.map(t).join(', ')); }
+      // Hardware und Pflichtfotos (neue Einträge): „Fertig“ erst, wenn vollständig; „Zurück“ speichert nach Rückfrage unvollständig
+      const offen = offenFuerFertig(e);
+      if (offen.length && (a === 'fertig' || !confirm(t('Noch offen') + ': ' + offen.map(t).join(', ') + '. ' + t('Trotzdem zurück? Der Eintrag bleibt als unvollständig markiert.')))){
+        if (a === 'fertig'){ S.pflichtZeigen = true; zeichne(); alert(t('Pflichtangabe fehlt') + ': ' + offen.map(t).join(', ')); } return; }
       S.pflichtZeigen = false; // Unit/Typ Pflicht; ohne Ebene/Position lässt sich der Eintrag keinem Wächter zuordnen
       if (!kurzname(e) && !confirm(t('Wächter unvollständig (Unit, Typ, Ebene, Position) – der Eintrag lässt sich so keinem Wächter zuordnen. Trotzdem zurück?'))) return;
       await speichernJetzt(e); if (a === 'fertig') toast(t('Gespeichert')); }
@@ -395,6 +473,7 @@ async function aktion(a){
   if (a === 'loeschen'){ const e = aktiv(); if (!e || !confirm(t('Eintrag löschen? Die Fotos werden mit gelöscht.'))) return;
     for (const f of e.fotos || []) await dbWeg('fotos', f.id); await dbWeg('eintraege', e.id); await laden(); S.sicht = 'liste'; return zeichne(); }
   if (a === 'export') return exportieren();
+  if (a === 'aufgAbruf'){ const ok = await aufgabenAbrufen(); if (!ok) toast(t('Abruf nicht möglich (kein Netz oder keine Liste)')); else toast(t('Aufgabenliste ist aktuell')); return zeichne(); }
   if (a === 'allesLoeschen'){ if (!confirm(t('Wirklich ALLE Einträge und Fotos auf diesem Handy löschen? Vorher exportieren.'))) return;
     for (const e of S.eintraege){ for (const f of e.fotos || []) await dbWeg('fotos', f.id); await dbWeg('eintraege', e.id); } await laden(); S.sicht = 'liste'; return zeichne(); }
 }
@@ -525,8 +604,11 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let warSchon = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (warSchon) toast(t('Neue Version geladen – App einmal schließen und neu öffnen.')); warSchon = true; });
 }
-window.FWF = { S, DB, zipBauen, zipLesen, exportPaket, importDaten, fotosDazu, aktion, laden, zeichne, kurzname, muehle, zustandVon, crc32, vorschlagNeu };
-FWF.bereit = (async () => { themaSetzen(); await dbOeffnen(); try { if (navigator.storage?.persist) navigator.storage.persist(); } catch(e){} await laden(); zeichne(); })();
+S.lmodus = ls('fwf-lmodus') || '';
+window.FWF = { S, DB, zipBauen, zipLesen, exportPaket, importDaten, fotosDazu, aktion, laden, zeichne, kurzname, muehle, zustandVon, crc32, vorschlagNeu, aufgabenSetzen, aufgabeOeffnen, posStatus, offenFuerFertig, get AUFG(){ return AUFG; } };
+FWF.bereit = (async () => { themaSetzen(); await dbOeffnen(); try { if (navigator.storage?.persist) navigator.storage.persist(); } catch(e){} await laden(); zeichne(); aufgabenAbrufen(); })();
+// beim Zurückkehren in die App (Handy) die Aufgabenliste erneut abrufen – so sieht jeder den neuesten Stand
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') aufgabenAbrufen(); });
 </script>
 </body>
 </html>
