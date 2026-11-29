@@ -1,5 +1,5 @@
 // Offline-Zwischenspeicher der Foto-App. Version Ã¤ndert sich mit index.html (web-paket.ps1).
-const CACHE = 'fwf-41369849a6';
+const CACHE = 'fwf-ee934e9fa1';
 const DATEIEN = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fwf-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

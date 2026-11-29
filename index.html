@@ -126,14 +126,15 @@ const EN = {
 };
 let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
 try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
-const APP_VERSION = '2026-11-29 01:04 - 413698'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
+const APP_VERSION = '2026-11-29 18:35 - ee934e'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
 const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const $ = (s, el = document) => el.querySelector(s);
 
 /* ===================== Anlage (Positionen, Mühlen) ===================== */
 const UNITS = ['U1', 'U2', 'U3'], EBENEN = ['1', '2', '3', '4', '5'], POSITIONEN = ['1', '2', '3', '4', '5', '6', '7', '8'];
-const CF_EBENEN = ['3.5', '5.5'], CF_POS = ['1', '2', '3', '4']; // Gesamtflamme nur zwischen Ebene 3/4 und über 5
+const CF_EBENEN = ['3.5', '5.5']; // Gesamtflamme nur zwischen Ebene 3/4 (4 Scanner) und über 5 (8 Scanner)
+const cfPos = eb => eb === '5.5' ? ['1', '2', '3', '4', '5', '6', '7', '8'] : ['1', '2', '3', '4'];
 // Mühle je Ebene und Positionsgruppe (Positionen 1–4 / 5–8)
 const MUEHLEN = { '1':['C', 'H'], '2':['B', 'J'], '3':['D', 'G'], '4':['A', 'K'], '5':['E', 'F'] };
 const muehle = e => e.typ === 'CF' || !e.ebene || !e.position ? '' : (MUEHLEN[e.ebene] || [])[+e.position <= 4 ? 0 : 1] || '';
@@ -269,7 +270,7 @@ function eintragHtml(e){
       <div class="zeile${S.pflichtZeigen && !e.unit ? ' fehlt' : ''}"><span class="lbl">${t('Unit')} *</span>${chips('unit', UNITS, e.unit)}</div>
       <div class="zeile${S.pflichtZeigen && !e.typ ? ' fehlt' : ''}"><span class="lbl">${t('Typ')} *</span>${chips('typ', ['C', 'O', 'CF'], e.typ, '', w => w === 'C' ? t('Kohle') + ' · IR' : w === 'O' ? t('Öl') + ' · UV' : 'CF · IR')}</div>
       <div class="zeile"><span class="lbl">${t('Ebene')}</span>${chips('ebene', cf ? CF_EBENEN : EBENEN, e.ebene)}</div>
-      <div class="zeile"><span class="lbl">${t('Position')}</span>${chips('position', cf ? CF_POS : POSITIONEN, e.position)}</div>
+      <div class="zeile"><span class="lbl">${t('Position')}</span>${chips('position', cf ? cfPos(e.ebene) : POSITIONEN, e.position)}</div>
       <label class="feld"><span>${t('Zeit')}</span><input type="datetime-local" data-feld="zeit" value="${esc(e.zeit)}"></label></div>
     <div class="karte"><h2>${t('Fotos')} (${(e.fotos || []).length})</h2>
       ${pflichtFotoFehlt(e) ? `<p class="hinweis">${t('Zuerst')}: ${PFLICHT_FOTOS.map(c => (e.fotos || []).some(f => f.kat === c) ? `<s>${esc(t(c))}</s>` : esc(t(c))).join(' → ')}</p>`
@@ -331,7 +332,8 @@ function binden(){
   if (S.sicht === 'eintrag' && e){
     app.querySelectorAll('[data-setze]').forEach(b => b.onclick = () => { const f = b.dataset.setze, w = b.dataset.wert; e[f] = e[f] === w && f === 'mStatus' ? '' : w;
       if (f === 'typ'){ e.sensor = w === 'O' ? 'UV' : 'IR'; // fest: Kohle und Gesamtflamme = IR, Öl = UV
-        const eb = w === 'CF' ? CF_EBENEN : EBENEN, po = w === 'CF' ? CF_POS : POSITIONEN; if (!eb.includes(e.ebene)) e.ebene = ''; if (!po.includes(e.position)) e.position = ''; }
+        const eb = w === 'CF' ? CF_EBENEN : EBENEN; if (!eb.includes(e.ebene)) e.ebene = ''; const po = w === 'CF' ? cfPos(e.ebene) : POSITIONEN; if (!po.includes(e.position)) e.position = ''; }
+      if (f === 'ebene' && e.typ === 'CF' && !cfPos(w).includes(e.position)) e.position = '';
       speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-drei]').forEach(b => b.onclick = () => { e[b.dataset.drei] = JSON.parse(b.dataset.wert); speichernBald(e); zeichne(); });
     app.querySelectorAll('[data-hw]').forEach(b => b.onclick = () => { e.params = e.params || {}; const k = b.dataset.hw, p = e.params[k] = e.params[k] || {}, s = b.dataset.seite;
@@ -363,7 +365,7 @@ async function aktion(a){
   if (a === 'neu'){ if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
     const jetzt = new Date().toISOString(), letzte = S.eintraege[0];
     const e = { id:neueId('E'), person:PERSON, geraet:GERAET, erstellt:jetzt, geaendert:jetzt, exportiert:null, zeit:jetztLokal(), tzMin:-new Date().getTimezoneOffset(),
-      unit:letzte?.unit || '', ebene:letzte?.ebene || '', position:'', typ:'', sensor:'', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{} };
+      unit:letzte?.unit || '', ebene:letzte?.ebene || '', position:letzte?.position || '', typ:'', sensor:'', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{} };
     S.fotoWahl = null; S.fotoText = ''; S.eintraege.unshift(e); await speichernJetzt(e); S.aktiv = e.id; S.sicht = 'eintrag'; window.scrollTo(0, 0); return zeichne(); }
   if (a === 'zurueck' || a === 'fertig'){ const e = aktiv();
     if (e && S.sicht === 'eintrag'){ const fehlt = pflichtFehlt(e);
