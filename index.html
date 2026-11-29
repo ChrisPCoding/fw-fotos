@@ -126,7 +126,7 @@ const EN = {
 };
 let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
 try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
-const APP_VERSION = '2026-11-29 18:35 - ee934e'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
+const APP_VERSION = '2026-11-29 18:48 - 31a0e7'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
 const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const $ = (s, el = document) => el.querySelector(s);
@@ -361,15 +361,31 @@ function binden(){
     speicherInfo();
   }
 }
+// Vorschlag für den nächsten Eintrag aus dem letzten: gleiche Position mit dem noch fehlenden Typ (Kohle zuerst),
+// sind Kohle und Öl erledigt, die nächste Position auf derselben Ebene mit Kohle; nach Position 8 die nächste Ebene.
+// Gesamtflamme: nächste CF-Position auf derselben Ebene.
+function vorschlagNeu(l){
+  if (!l || !l.unit) return { unit:l?.unit || '', ebene:l?.ebene || '', position:l?.position || '', typ:'' };
+  const { unit, ebene, position } = l;
+  if (!ebene || !position) return { unit, ebene:ebene || '', position:position || '', typ:'' };
+  const da = typ => S.eintraege.some(x => x.unit === unit && x.ebene === ebene && x.position === position && x.typ === typ);
+  const weiter = liste => { const i = liste.indexOf(position); return i >= 0 && i < liste.length - 1 ? liste[i + 1] : ''; };
+  if (l.typ === 'CF'){ const p = weiter(cfPos(ebene)); return { unit, ebene, position:p, typ:'CF' }; }
+  if (da('C') && !da('O')) return { unit, ebene, position, typ:'O' };
+  if (da('O') && !da('C')) return { unit, ebene, position, typ:'C' };
+  if (!da('C') && !da('O')) return { unit, ebene, position, typ:'C' };
+  const p = weiter(POSITIONEN); if (p) return { unit, ebene, position:p, typ:'C' };
+  const ie = EBENEN.indexOf(ebene); return ie >= 0 && ie < EBENEN.length - 1 ? { unit, ebene:EBENEN[ie + 1], position:POSITIONEN[0], typ:'C' } : { unit, ebene, position:'', typ:'' };
+}
 async function aktion(a){
   if (a === 'neu'){ if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
-    const jetzt = new Date().toISOString(), letzte = S.eintraege[0];
+    const jetzt = new Date().toISOString(), letzte = S.eintraege[0], vor = vorschlagNeu(letzte);
     const e = { id:neueId('E'), person:PERSON, geraet:GERAET, erstellt:jetzt, geaendert:jetzt, exportiert:null, zeit:jetztLokal(), tzMin:-new Date().getTimezoneOffset(),
-      unit:letzte?.unit || '', ebene:letzte?.ebene || '', position:letzte?.position || '', typ:'', sensor:'', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{} };
+      unit:vor.unit, ebene:vor.ebene, position:vor.position, typ:vor.typ, sensor:vor.typ ? (vor.typ === 'O' ? 'UV' : 'IR') : '', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{} };
     S.fotoWahl = null; S.fotoText = ''; S.eintraege.unshift(e); await speichernJetzt(e); S.aktiv = e.id; S.sicht = 'eintrag'; window.scrollTo(0, 0); return zeichne(); }
   if (a === 'zurueck' || a === 'fertig'){ const e = aktiv();
     if (e && S.sicht === 'eintrag'){ const fehlt = pflichtFehlt(e);
-      if (fehlt.length && eintragLeer(e)){ await dbWeg('eintraege', e.id); await laden(); S.sicht = 'liste'; S.pflichtZeigen = false; window.scrollTo(0, 0); return zeichne(); } // leer: verwerfen
+      if (eintragLeer(e) && (fehlt.length || a === 'zurueck')){ await dbWeg('eintraege', e.id); await laden(); S.sicht = 'liste'; S.pflichtZeigen = false; window.scrollTo(0, 0); return zeichne(); } // leer: verwerfen
       if (fehlt.length){ S.pflichtZeigen = true; window.scrollTo(0, 0); zeichne(); return alert(t('Pflichtangabe fehlt') + ': ' + fehlt.map(t).join(', ')); }
       S.pflichtZeigen = false; // Unit/Typ Pflicht; ohne Ebene/Position lässt sich der Eintrag keinem Wächter zuordnen
       if (!kurzname(e) && !confirm(t('Wächter unvollständig (Unit, Typ, Ebene, Position) – der Eintrag lässt sich so keinem Wächter zuordnen. Trotzdem zurück?'))) return;
@@ -509,7 +525,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   let warSchon = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (warSchon) toast(t('Neue Version geladen – App einmal schließen und neu öffnen.')); warSchon = true; });
 }
-window.FWF = { S, DB, zipBauen, zipLesen, exportPaket, importDaten, fotosDazu, aktion, laden, zeichne, kurzname, muehle, zustandVon, crc32 };
+window.FWF = { S, DB, zipBauen, zipLesen, exportPaket, importDaten, fotosDazu, aktion, laden, zeichne, kurzname, muehle, zustandVon, crc32, vorschlagNeu };
 FWF.bereit = (async () => { themaSetzen(); await dbOeffnen(); try { if (navigator.storage?.persist) navigator.storage.persist(); } catch(e){} await laden(); zeichne(); })();
 </script>
 </body>
