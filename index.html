@@ -88,7 +88,8 @@ const EN = {
   'keine Status-Datei':'not a status file', 'Positionen übernommen':'positions taken over', 'Meine Einträge':'My entries', 'Aufnahme fehlt':'Inspection missing', 'Hardware fehlt':'Hardware missing', 'Alle Positionen':'All positions',
   'Keine Aufgabenliste geladen':'No task list loaded', 'Stand der Aufgabenliste':'Task list as of', 'Positionen':'positions', 'Antippen öffnet bzw. legt den Eintrag an.':'Tap to open or create the entry.',
   'vollständig':'complete', 'in Arbeit (hier)':'in progress (here)', 'erledigt hier – exportieren':'done here – export', 'Hardware + Foto innen':'hardware + inside photo', 'Hardware bekannt':'hardware known',
-  'Nichts offen.':'Nothing open.', 'nur Hardware':'hardware only', 'Ansicht':'View', 'Aufgabenliste':'Task list', 'Stand':'As of', 'Jetzt abrufen':'Fetch now',
+  'Nichts offen.':'Nothing open.', 'Maßnahmen offen':'Open actions', 'Offene Maßnahmen':'Open actions', 'Allgemein':'General',
+  'Soll: Kohle 30 Hz und 5 s (J3), Öl 3 s (J2) und höchstens 60 Hz, J4 2-3. • = Einstellung, ▸ = Aufgabe am Gerät.':'Target: coal 30 Hz and 5 s (J3), oil 3 s (J2) and max. 60 Hz, J4 2-3. • = setting, ▸ = task at the device.', 'nur Hardware':'hardware only', 'Ansicht':'View', 'Aufgabenliste':'Task list', 'Stand':'As of', 'Jetzt abrufen':'Fetch now',
   'Aufgabenliste aus Datei laden':'Load task list from file', 'Aufgabenliste geladen':'Task list loaded', 'Aufgabenliste aktualisiert':'Task list updated', 'Aufgabenliste ist aktuell':'Task list is up to date',
   'Abruf nicht möglich (kein Netz oder keine Liste)':'Fetch not possible (no network or no list)', 'Noch offen':'Still open',
   'Trotzdem zurück? Der Eintrag bleibt als unvollständig markiert.':'Go back anyway? The entry stays marked incomplete.',
@@ -138,7 +139,7 @@ const EN = {
 };
 let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
 try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
-const APP_VERSION = '2026-11-30 20:45 - 06b6fb'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
+const APP_VERSION = '2026-11-30 21:07 - 69aeda'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
 const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const $ = (s, el = document) => el.querySelector(s);
@@ -250,6 +251,7 @@ function listeHtml(){
   const modi = `<div class="zeile" role="group" aria-label="${t('Ansicht')}"><button class="chip" data-lmodus="" aria-pressed="${!S.lmodus}">${t('Meine Einträge')}</button>
     ${AUFG ? `<button class="chip" data-lmodus="aufnahme" aria-pressed="${S.lmodus === 'aufnahme'}">${t('Aufnahme fehlt')} (${aufgN('aufnahme')})</button>
     <button class="chip" data-lmodus="hw" aria-pressed="${S.lmodus === 'hw'}">${t('Hardware fehlt')} (${aufgN('hw')})</button>
+    <button class="chip" data-lmodus="massnahme" aria-pressed="${S.lmodus === 'massnahme'}">${t('Maßnahmen offen')} (${aufgN('massnahme')})</button>
     <button class="chip" data-lmodus="alle" aria-pressed="${S.lmodus === 'alle'}">${t('Alle Positionen')}</button>` : `<span class="hinweis">${t('Keine Aufgabenliste geladen')}</span>`}</div>`;
   if (S.lmodus && AUFG) return `${warn}${ohneName}${erinnern}${modi}
     <div class="zeile" role="group" aria-label="${t('Filter')}">${['', ...UNITS].map(u => `<button class="chip" data-filter="${u}" aria-pressed="${S.filter === u}">${u || t('alle')}</button>`).join('')}</div>
@@ -264,21 +266,27 @@ function listeHtml(){
         ${(e.auff || []).length || e.notiz ? `<div class="meta">${esc([...(e.auff || []).map(a => t(a.split(': ')[1] || a)), e.notiz].filter(Boolean).join(' · '))}</div>` : ''}</span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Noch keine Einträge. Mit „Neuer Eintrag“ beginnen.')}</p>`}</div>`;
 }
 // offen je Ansicht: Aufnahme fehlt = keine Begehung; Hardware fehlt = Begehung da, Hochpass/Abschaltzeit unbekannt (bzw. Aufnahme fehlt und HW unbekannt)
-function aufgOffen(a, m){ const st = posStatus(a).s; if (m === 'alle') return true; if (istErledigt(st)) return false;
+// Maßnahmen (Philipp, 2026-11-30): Soll-Abweichungen der Hardware und Geräteaufgaben aus der Logs-App (a.todo), bleiben offen bis zur nächsten Liste
+const todoText = x => LANG === 'de' ? x.de : (x.en || x.de);
+const todoHtml = a => (a.todo || []).length ? `<div class="meta todo">${a.todo.map(x => `<div>${x.art === 'geraet' ? '▸' : '•'} ${esc(todoText(x))}</div>`).join('')}</div>` : '';
+function aufgOffen(a, m){ if (m === 'massnahme') return !!(a.todo || []).length; const st = posStatus(a).s; if (m === 'alle') return true; if (istErledigt(st)) return false;
   return m === 'aufnahme' ? !a.aufnahme : !a.hw; }
 // erledigte Aufgaben bleiben in der Liste, stehen unten und sind grün markiert (Philipp, 2026-11-30)
 function aufgabenHtml(){
-  const gehoert = a => S.lmodus === 'alle' || (S.lmodus === 'aufnahme' ? !a.aufnahme : !a.hw), fertig = a => istErledigt(posStatus(a).s);
+  const mass = S.lmodus === 'massnahme', gehoert = a => S.lmodus === 'alle' || (mass ? !!(a.todo || []).length : S.lmodus === 'aufnahme' ? !a.aufnahme : !a.hw), fertig = a => mass ? 0 : istErledigt(posStatus(a).s);
+  const allg = mass ? (AUFG.allgemein || []).filter(g => !S.filter || !g.unit || g.unit === S.filter) : [];
   const liste = (AUFG.positionen || []).filter(a => (!S.filter || a.unit === S.filter) && gehoert(a)).sort((x, y) => fertig(x) - fertig(y));
   const nFremd = Object.keys(FREMD).length;
   return `<div class="zeile"><button class="btn klein" data-akt="statusTeilen">⇪ ${t('Status teilen')}</button>
       <label class="btn klein">⇩ ${t('Status laden')}<input type="file" accept=".json,application/json" data-statusdatei hidden></label>
       <span class="hinweis">${nFremd ? `${nFremd} ${t('Positionen von anderen')}` : ''}</span></div>
     <p class="hinweis">${t('Stand der Aufgabenliste')}: ${esc(zeitText((AUFG.stand || '').slice(0, 16)))} · ${liste.length} ${t('Positionen')}. ${t('Antippen öffnet bzw. legt den Eintrag an.')}</p>
+    ${mass ? `<p class="hinweis">${t('Soll: Kohle 30 Hz und 5 s (J3), Öl 3 s (J2) und höchstens 60 Hz, J4 2-3. • = Einstellung, ▸ = Aufgabe am Gerät.')}</p>` : ''}
+    ${allg.length ? `<div class="karte"><h2>${t('Allgemein')}</h2>${allg.map(g => `<div class="meta">▸ ${esc(todoText(g))}</div>`).join('')}</div>` : ''}
     <div class="liste">${liste.map(a => { const st = posStatus(a), [txt, kl] = STATUS_TXT[st.s], m = muehle(a);
       return `<button class="eintrag${istErledigt(st.s) ? ' erledigt' : ''}" data-aufg="${esc(a.k)}"><span class="punkt${istErledigt(st.s) || st.s === 'ok' ? ' ok' : ''}"></span>
         <span class="txt"><div class="name">${esc(a.k)}${m ? ` <small class="hinweis">${t('Mühle')} ${m}</small>` : ''}</div>
-        <div class="meta"><span class="${kl === 'rot' ? 'rot' : istErledigt(st.s) ? 'gruen' : ''}">${istErledigt(st.s) ? '✓ ' : ''}${t(txt)}${st.s === 'fremd' ? ` ${esc(st.fr.person)} (${esc(zeitText(st.fr.zeit))})` : ''}</span>${a.aufnahme && !a.hw && st.s !== 'hier' ? ` · ${t('Hardware + Foto innen')}` : ''}${!a.aufnahme && a.hw ? ` · ${t('Hardware bekannt')}` : ''}</div></span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Nichts offen.')}</p>`}</div>`;
+        <div class="meta"><span class="${kl === 'rot' ? 'rot' : istErledigt(st.s) ? 'gruen' : ''}">${istErledigt(st.s) ? '✓ ' : ''}${t(txt)}${st.s === 'fremd' ? ` ${esc(st.fr.person)} (${esc(zeitText(st.fr.zeit))})` : ''}</span>${a.aufnahme && !a.hw && st.s !== 'hier' ? ` · ${t('Hardware + Foto innen')}` : ''}${!a.aufnahme && a.hw ? ` · ${t('Hardware bekannt')}` : ''}</div>${todoHtml(a)}</span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Nichts offen.')}</p>`}</div>`;
 }
 const chips = (feld, werte, aktivW, kl = '', lbl = w => w) => werte.map(w => `<button class="chip ${kl}" data-setze="${feld}" data-wert="${esc(w)}" aria-pressed="${String(aktivW) === String(w)}">${esc(lbl(w))}</button>`).join('');
 const dreiwert = (feld, v) => [['true', 'an'], ['false', 'aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="${feld}" data-wert="${w}" aria-pressed="${String(v ?? null) === w}">${t(l)}</button>`).join('');
@@ -356,6 +364,7 @@ function eintragHtml(e){
   const auff = new Set(e.auff || []);
   return `<div class="karte"><h2>${t('Wächter')}</h2>
       <div class="kurz">${esc(k || '–')} ${m ? `<small>${t('Mühle')} ${m}</small>` : ''}</div>
+      ${k && (aufgVon(k)?.todo || []).length ? `<div class="warnung"><b>${t('Offene Maßnahmen')}</b>${todoHtml(aufgVon(k))}</div>` : ''}
       <div class="zeile${S.pflichtZeigen && !e.unit ? ' fehlt' : ''}"><span class="lbl">${t('Unit')} *</span>${chips('unit', UNITS, e.unit)}</div>
       <div class="zeile${S.pflichtZeigen && !e.typ ? ' fehlt' : ''}"><span class="lbl">${t('Typ')} *</span>${chips('typ', ['C', 'O', 'CF'], e.typ, '', w => w === 'C' ? t('Kohle') + ' · IR' : w === 'O' ? t('Öl') + ' · UV' : 'CF · IR')}</div>
       <div class="zeile"><span class="lbl">${t('Ebene')}</span>${chips('ebene', cf ? CF_EBENEN : EBENEN, e.ebene)}</div>
