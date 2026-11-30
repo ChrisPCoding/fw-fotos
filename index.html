@@ -83,7 +83,9 @@ details summary{ cursor:pointer; min-height:36px; display:flex; align-items:cent
 'use strict';
 /* ===================== Sprache ===================== */
 const EN = {
-  'Innenansicht':'Inside view', 'Meine Einträge':'My entries', 'Aufnahme fehlt':'Inspection missing', 'Hardware fehlt':'Hardware missing', 'Alle Positionen':'All positions',
+  'Innenansicht':'Inside view', 'Status teilen':'Share status', 'Status laden':'Load status', 'Positionen von anderen':'positions from others', 'erledigt von':'done by',
+  'Noch keine erledigte Position auf diesem Handy.':'No completed position on this phone yet.', 'Positionen als Datei gespeichert':'positions saved as file',
+  'keine Status-Datei':'not a status file', 'Positionen übernommen':'positions taken over', 'Meine Einträge':'My entries', 'Aufnahme fehlt':'Inspection missing', 'Hardware fehlt':'Hardware missing', 'Alle Positionen':'All positions',
   'Keine Aufgabenliste geladen':'No task list loaded', 'Stand der Aufgabenliste':'Task list as of', 'Positionen':'positions', 'Antippen öffnet bzw. legt den Eintrag an.':'Tap to open or create the entry.',
   'vollständig':'complete', 'in Arbeit (hier)':'in progress (here)', 'erledigt hier – exportieren':'done here – export', 'Hardware + Foto innen':'hardware + inside photo', 'Hardware bekannt':'hardware known',
   'Nichts offen.':'Nothing open.', 'nur Hardware':'hardware only', 'Ansicht':'View', 'Aufgabenliste':'Task list', 'Stand':'As of', 'Jetzt abrufen':'Fetch now',
@@ -136,7 +138,7 @@ const EN = {
 };
 let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
 try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
-const APP_VERSION = '2026-11-30 10:32 - b2fafd'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
+const APP_VERSION = '2026-11-30 10:47 - 7775d0'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
 const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const $ = (s, el = document) => el.querySelector(s);
@@ -262,17 +264,21 @@ function listeHtml(){
         ${(e.auff || []).length || e.notiz ? `<div class="meta">${esc([...(e.auff || []).map(a => t(a.split(': ')[1] || a)), e.notiz].filter(Boolean).join(' · '))}</div>` : ''}</span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Noch keine Einträge. Mit „Neuer Eintrag“ beginnen.')}</p>`}</div>`;
 }
 // offen je Ansicht: Aufnahme fehlt = keine Begehung; Hardware fehlt = Begehung da, Hochpass/Abschaltzeit unbekannt (bzw. Aufnahme fehlt und HW unbekannt)
-function aufgOffen(a, m){ const st = posStatus(a).s; if (m === 'alle') return true; if (st === 'hier') return false;
+function aufgOffen(a, m){ const st = posStatus(a).s; if (m === 'alle') return true; if (istErledigt(st)) return false;
   return m === 'aufnahme' ? !a.aufnahme : !a.hw; }
 // erledigte Aufgaben bleiben in der Liste, stehen unten und sind grün markiert (Philipp, 2026-11-30)
 function aufgabenHtml(){
-  const gehoert = a => S.lmodus === 'alle' || (S.lmodus === 'aufnahme' ? !a.aufnahme : !a.hw), fertig = a => posStatus(a).s === 'hier';
+  const gehoert = a => S.lmodus === 'alle' || (S.lmodus === 'aufnahme' ? !a.aufnahme : !a.hw), fertig = a => istErledigt(posStatus(a).s);
   const liste = (AUFG.positionen || []).filter(a => (!S.filter || a.unit === S.filter) && gehoert(a)).sort((x, y) => fertig(x) - fertig(y));
-  return `<p class="hinweis">${t('Stand der Aufgabenliste')}: ${esc(zeitText((AUFG.stand || '').slice(0, 16)))} · ${liste.length} ${t('Positionen')}. ${t('Antippen öffnet bzw. legt den Eintrag an.')}</p>
+  const nFremd = Object.keys(FREMD).length;
+  return `<div class="zeile"><button class="btn klein" data-akt="statusTeilen">⇪ ${t('Status teilen')}</button>
+      <label class="btn klein">⇩ ${t('Status laden')}<input type="file" accept=".json,application/json" data-statusdatei hidden></label>
+      <span class="hinweis">${nFremd ? `${nFremd} ${t('Positionen von anderen')}` : ''}</span></div>
+    <p class="hinweis">${t('Stand der Aufgabenliste')}: ${esc(zeitText((AUFG.stand || '').slice(0, 16)))} · ${liste.length} ${t('Positionen')}. ${t('Antippen öffnet bzw. legt den Eintrag an.')}</p>
     <div class="liste">${liste.map(a => { const st = posStatus(a), [txt, kl] = STATUS_TXT[st.s], m = muehle(a);
-      return `<button class="eintrag${st.s === 'hier' ? ' erledigt' : ''}" data-aufg="${esc(a.k)}"><span class="punkt${st.s === 'hier' || st.s === 'ok' ? ' ok' : ''}"></span>
+      return `<button class="eintrag${istErledigt(st.s) ? ' erledigt' : ''}" data-aufg="${esc(a.k)}"><span class="punkt${istErledigt(st.s) || st.s === 'ok' ? ' ok' : ''}"></span>
         <span class="txt"><div class="name">${esc(a.k)}${m ? ` <small class="hinweis">${t('Mühle')} ${m}</small>` : ''}</div>
-        <div class="meta"><span class="${kl === 'rot' ? 'rot' : kl === 'ok' && st.s === 'hier' ? 'gruen' : ''}">${st.s === 'hier' ? '✓ ' : ''}${t(txt)}</span>${a.aufnahme && !a.hw && st.s !== 'hier' ? ` · ${t('Hardware + Foto innen')}` : ''}${!a.aufnahme && a.hw ? ` · ${t('Hardware bekannt')}` : ''}</div></span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Nichts offen.')}</p>`}</div>`;
+        <div class="meta"><span class="${kl === 'rot' ? 'rot' : istErledigt(st.s) ? 'gruen' : ''}">${istErledigt(st.s) ? '✓ ' : ''}${t(txt)}${st.s === 'fremd' ? ` ${esc(st.fr.person)} (${esc(zeitText(st.fr.zeit))})` : ''}</span>${a.aufnahme && !a.hw && st.s !== 'hier' ? ` · ${t('Hardware + Foto innen')}` : ''}${!a.aufnahme && a.hw ? ` · ${t('Hardware bekannt')}` : ''}</div></span><span aria-hidden="true">›</span></button>`; }).join('') || `<p class="leer">${t('Nichts offen.')}</p>`}</div>`;
 }
 const chips = (feld, werte, aktivW, kl = '', lbl = w => w) => werte.map(w => `<button class="chip ${kl}" data-setze="${feld}" data-wert="${esc(w)}" aria-pressed="${String(aktivW) === String(w)}">${esc(lbl(w))}</button>`).join('');
 const dreiwert = (feld, v) => [['true', 'an'], ['false', 'aus'], ['null', 'unbekannt']].map(([w, l]) => `<button class="chip" data-drei="${feld}" data-wert="${w}" aria-pressed="${String(v ?? null) === w}">${t(l)}</button>`).join('');
@@ -290,14 +296,41 @@ const pflichtFotoFehlt = e => pflichtFotos(e).find(k => !(e.fotos || []).some(f 
 const hwFehlt = e => e.pflichtHw ? PARAMS_HW.filter(([k]) => { const p = (e.params || {})[k] || {}; return !p.vor && !p.nach; }).map(x => x[1]) : [];
 // Pflicht für „Fertig“: Hardware und – solange die Hardware der Position unbekannt ist – das Foto vom Inneren (Typenschild/Gesamtansicht bleiben Vorschlag)
 const offenFuerFertig = e => [...hwFehlt(e), ...(innenNoetig(e) && !(e.fotos || []).some(f => f.kat === 'Innenansicht') ? ['Foto Innenansicht'] : [])];
-// Status einer Position aus Aufgabenliste und eigenen Einträgen: erledigt (hier) / Aufnahme fehlt / Hardware fehlt / ok
+// Status anderer Handys (Philipp, 2026-11-30: ohne Cloud): „Status teilen“ schickt eine kleine Datei (nur Position, Art, Name, Zeit),
+// die anderen öffnen sie mit „Status laden“. Gespeichert je Position: { art:'komplett'|'hw', person, zeit }.
+let FREMD = {}; try { FREMD = JSON.parse(ls('fwf-fremd') || '{}') || {}; } catch(e){ FREMD = {}; }
+const eintragErledigt = e => !!kurzname(e) && !offenFuerFertig(e).length && (e.fotos || []).length > 0;
+// Status einer Position aus Aufgabenliste, eigenen Einträgen und geteiltem Status: erledigt (hier / von anderen) / Aufnahme fehlt / Hardware fehlt / ok
 function posStatus(a){
   const lok = S.eintraege.filter(e => kurzname(e) === a.k);
-  if (lok.some(e => !offenFuerFertig(e).length && (e.fotos || []).length && (a.aufnahme || e.aufgabe !== 'hw'))) return { s:'hier', lok };
+  if (lok.some(e => eintragErledigt(e) && (a.aufnahme || e.aufgabe !== 'hw'))) return { s:'hier', lok };
+  const fr = FREMD[a.k]; if (fr && (a.aufnahme || fr.art !== 'hw')) return { s:'fremd', lok, fr };
   if (lok.length) return { s:'arbeit', lok };
   return { s:!a.aufnahme ? 'fehlt' : !a.hw ? 'hw' : 'ok', lok };
 }
-const STATUS_TXT = { fehlt:['Aufnahme fehlt', 'rot'], hw:['Hardware fehlt', 'gelb'], ok:['vollständig', 'ok'], arbeit:['in Arbeit (hier)', 'gelb'], hier:['erledigt hier – exportieren', 'ok'] };
+const STATUS_TXT = { fehlt:['Aufnahme fehlt', 'rot'], hw:['Hardware fehlt', 'gelb'], ok:['vollständig', 'ok'], arbeit:['in Arbeit (hier)', 'gelb'], hier:['erledigt hier – exportieren', 'ok'], fremd:['erledigt von', 'ok'] };
+const istErledigt = s => s === 'hier' || s === 'fremd';
+// eigene Status-Datei: alle hier erledigten Positionen (ohne Fotos, ohne Messwerte)
+function statusPaket(){
+  const erl = S.eintraege.filter(eintragErledigt).map(e => ({ k:kurzname(e), art:e.aufgabe === 'hw' ? 'hw' : 'komplett', person:e.person || PERSON, zeit:e.zeit || '' }));
+  return { art:'Scanner Check Status', version:1, person:PERSON, geraet:GERAET, stand:new Date().toISOString(), erledigt:erl };
+}
+async function statusTeilen(){
+  if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
+  const pk = statusPaket(); if (!pk.erledigt.length){ toast(t('Noch keine erledigte Position auf diesem Handy.')); return; }
+  const p = n => String(n).padStart(2, '0'), d = new Date(), name = `fwl-status_${dateiTeil(PERSON)}_${p(d.getDate())}${p(d.getMonth() + 1)}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+  const datei = new File([JSON.stringify(pk)], name, { type:'application/json' });
+  if (navigator.canShare && navigator.canShare({ files:[datei] })){ try { await navigator.share({ files:[datei], title:name }); return; } catch(err){ if (err && err.name === 'AbortError') return; } }
+  const u = URL.createObjectURL(datei), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  toast(`${pk.erledigt.length} ${t('Positionen als Datei gespeichert')}`);
+}
+// Status anderer laden: neuere Angabe je Position gewinnt; eigene Positionen bleiben unberührt
+function statusLaden(j){
+  if (!j || j.art !== 'Scanner Check Status') throw new Error(t('keine Status-Datei'));
+  let n = 0; for (const x of j.erledigt || []){ if (!x.k) continue; const alt = FREMD[x.k];
+    if (!alt || (x.zeit || '') >= (alt.zeit || '') || (alt.art === 'hw' && x.art === 'komplett')){ FREMD[x.k] = { art:x.art === 'hw' && alt?.art === 'komplett' ? 'komplett' : x.art, person:x.person || j.person || '', zeit:x.zeit || '' }; n++; } }
+  ls('fwf-fremd', JSON.stringify(FREMD)); return n;
+}
 const naechsteKat = e => pflichtFotoFehlt(e) || S.fotoWahl || 'Sonstiges';
 // nach den Pflichtfotos erst fotografieren, wenn ein Motiv gewählt oder beschrieben ist (keine Vorauswahl)
 const motivBereit = e => !!(pflichtFotoFehlt(e) || S.fotoWahl || (S.fotoText || '').trim());
@@ -383,6 +416,8 @@ function binden(){
   app.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { S.filter = b.dataset.filter; zeichne(); });
   app.querySelectorAll('[data-lmodus]').forEach(b => b.onclick = () => { S.lmodus = b.dataset.lmodus; ls('fwf-lmodus', S.lmodus); zeichne(); });
   app.querySelectorAll('[data-aufg]').forEach(b => b.onclick = () => aufgabeOeffnen(b.dataset.aufg));
+  const sd = app.querySelector('[data-statusdatei]'); if (sd) sd.onchange = async () => { const fs = [...sd.files]; sd.value = ''; let n = 0;
+    try { for (const f of fs) n += statusLaden(JSON.parse(await f.text())); toast(`${n} ${t('Positionen übernommen')}`); } catch(err){ alert(t('Ungültige Datei') + ': ' + err.message); } zeichne(); };
   app.querySelectorAll('[data-oeffnen]').forEach(b => b.onclick = () => { S.aktiv = b.dataset.oeffnen; S.sicht = 'eintrag'; S.fotoWahl = null; S.fotoText = ''; S.pflichtZeigen = pflichtFehlt(aktiv() || {}).length > 0; window.scrollTo(0, 0); zeichne(); });
   const e = aktiv();
   if (S.sicht === 'eintrag' && e){
@@ -476,6 +511,7 @@ async function aktion(a){
   if (a === 'loeschen'){ const e = aktiv(); if (!e || !confirm(t('Eintrag löschen? Die Fotos werden mit gelöscht.'))) return;
     for (const f of e.fotos || []) await dbWeg('fotos', f.id); await dbWeg('eintraege', e.id); await laden(); S.sicht = 'liste'; return zeichne(); }
   if (a === 'export') return exportieren();
+  if (a === 'statusTeilen') return statusTeilen();
   if (a === 'aufgAbruf'){ const ok = await aufgabenAbrufen(); if (!ok) toast(t('Abruf nicht möglich (kein Netz oder keine Liste)')); else toast(t('Aufgabenliste ist aktuell')); return zeichne(); }
   if (a === 'allesLoeschen'){ if (!confirm(t('Wirklich ALLE Einträge und Fotos auf diesem Handy löschen? Vorher exportieren.'))) return;
     for (const e of S.eintraege){ for (const f of e.fotos || []) await dbWeg('fotos', f.id); await dbWeg('eintraege', e.id); } await laden(); S.sicht = 'liste'; return zeichne(); }
@@ -608,7 +644,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (warSchon) toast(t('Neue Version geladen – App einmal schließen und neu öffnen.')); warSchon = true; });
 }
 S.lmodus = ls('fwf-lmodus') || '';
-window.FWF = { S, DB, zipBauen, zipLesen, exportPaket, importDaten, fotosDazu, aktion, laden, zeichne, kurzname, muehle, zustandVon, crc32, vorschlagNeu, aufgabenSetzen, aufgabeOeffnen, posStatus, offenFuerFertig, get AUFG(){ return AUFG; } };
+window.FWF = { S, DB, zipBauen, zipLesen, exportPaket, importDaten, fotosDazu, aktion, laden, zeichne, kurzname, muehle, zustandVon, crc32, vorschlagNeu, aufgabenSetzen, aufgabeOeffnen, posStatus, offenFuerFertig, statusPaket, statusLaden, get AUFG(){ return AUFG; } };
 FWF.bereit = (async () => { themaSetzen(); await dbOeffnen(); try { if (navigator.storage?.persist) navigator.storage.persist(); } catch(e){} await laden(); zeichne(); aufgabenAbrufen(); })();
 // beim Zurückkehren in die App (Handy) die Aufgabenliste erneut abrufen – so sieht jeder den neuesten Stand
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') aufgabenAbrufen(); });
