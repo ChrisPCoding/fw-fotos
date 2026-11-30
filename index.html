@@ -83,7 +83,7 @@ details summary{ cursor:pointer; min-height:36px; display:flex; align-items:cent
 'use strict';
 /* ===================== Sprache ===================== */
 const EN = {
-  'Innenansicht':'Inside view', 'Status teilen':'Share status', 'Status laden':'Load status', 'Positionen von anderen':'positions from others', 'erledigt von':'done by',
+  'Innenansicht':'Inside view', 'vorher':'before', 'Ein Foto vom Inneren hilft beim Prüfen, ist aber nicht Pflicht.':'A photo of the inside helps checking but is not mandatory.', 'Status teilen':'Share status', 'Status laden':'Load status', 'Positionen von anderen':'positions from others', 'erledigt von':'done by',
   'Noch keine erledigte Position auf diesem Handy.':'No completed position on this phone yet.', 'Positionen als Datei gespeichert':'positions saved as file',
   'keine Status-Datei':'not a status file', 'Positionen übernommen':'positions taken over', 'Meine Einträge':'My entries', 'Aufnahme fehlt':'Inspection missing', 'Hardware fehlt':'Hardware missing', 'Alle Positionen':'All positions',
   'Keine Aufgabenliste geladen':'No task list loaded', 'Stand der Aufgabenliste':'Task list as of', 'Positionen':'positions', 'Antippen öffnet bzw. legt den Eintrag an.':'Tap to open or create the entry.',
@@ -138,7 +138,7 @@ const EN = {
 };
 let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
 try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
-const APP_VERSION = '2026-11-30 18:03 - 656286'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
+const APP_VERSION = '2026-11-30 18:25 - 06b6fb'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
 const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const $ = (s, el = document) => el.querySelector(s);
@@ -293,16 +293,17 @@ const hwBekannt = e => { const a = aufgVon(kurzname(e)); return !!(a && a.hw); }
 const innenNoetig = e => e.aufgabe === 'hw' || (!!e.pflichtHw && !hwBekannt(e));
 const pflichtFotos = e => e.aufgabe === 'hw' ? ['Innenansicht'] : [...PFLICHT_FOTOS, ...(innenNoetig(e) ? ['Innenansicht'] : [])];
 const pflichtFotoFehlt = e => pflichtFotos(e).find(k => !(e.fotos || []).some(f => f.kat === k));
-const hwFehlt = e => e.pflichtHw ? PARAMS_HW.filter(([k]) => { const p = (e.params || {})[k] || {}; return !p.vor && !p.nach; }).map(x => x[1]) : [];
-// Pflicht für „Fertig“: Hardware und – solange die Hardware der Position unbekannt ist – das Foto vom Inneren (Typenschild/Gesamtansicht bleiben Vorschlag)
-const offenFuerFertig = e => [...hwFehlt(e), ...(innenNoetig(e) && !(e.fotos || []).some(f => f.kat === 'Innenansicht') ? ['Foto Innenansicht'] : [])];
+// Pflicht (Philipp, 2026-11-30): die vorgefundenen Hardware-Werte („vorher“) – das Foto vom Inneren ist nur Vorschlag
+const hwFehlt = e => e.pflichtHw ? PARAMS_HW.filter(([k]) => !((e.params || {})[k] || {}).vor).map(x => x[1] + ' (' + 'vorher' + ')') : [];
+const offenFuerFertig = e => hwFehlt(e);
 // Status anderer Handys (Philipp, 2026-11-30: ohne Cloud): „Status teilen“ schickt eine kleine Datei (nur Position, Art, Name, Zeit),
 // die anderen öffnen sie mit „Status laden“. Gespeichert je Position: { art:'komplett'|'hw', person, zeit }.
 let FREMD = {}; try { FREMD = JSON.parse(ls('fwf-fremd') || '{}') || {}; } catch(e){ FREMD = {}; }
-const eintragErledigt = e => !!kurzname(e) && !offenFuerFertig(e).length && (e.fotos || []).length > 0;
-// Hardware vollständig im Eintrag: Hochpass und Abschaltzeit (vorher oder nachher) und Foto vom Inneren – gilt auch für ältere Einträge
-// ohne Pflichtangaben (Philipp, 2026-11-30: ältere Einträge wurden sonst als erledigt gezeigt, obwohl die Hardware fehlt)
-const hwVollstaendig = e => ['hp', 'jHw'].every(k => { const p = (e.params || {})[k] || {}; return !!(p.vor || p.nach); }) && (e.fotos || []).some(f => f.kat === 'Innenansicht');
+// erledigt: vollständige Aufnahme mit Fotos; die reine Hardware-Abfrage braucht kein Foto
+const eintragErledigt = e => !!kurzname(e) && !offenFuerFertig(e).length && (e.aufgabe === 'hw' || (e.fotos || []).length > 0);
+// Hardware vollständig im Eintrag: vorgefundene Werte Hochpass, J1–J3 und J4 – gilt auch für ältere Einträge ohne Pflichtangaben
+// (Philipp, 2026-11-30: ältere Einträge wurden sonst als erledigt gezeigt, obwohl die Hardware fehlt; Foto innen nicht zwingend)
+const hwVollstaendig = e => ['hp', 'jHw', 'j4'].every(k => !!((e.params || {})[k] || {}).vor);
 // Status einer Position aus Aufgabenliste, eigenen Einträgen und geteiltem Status: erledigt (hier / von anderen) / Aufnahme fehlt / Hardware fehlt / ok
 function posStatus(a){
   const lok = S.eintraege.filter(e => kurzname(e) === a.k);
@@ -382,7 +383,7 @@ function eintragHtml(e){
       <label class="feld"><span>${t('Notiz')}</span><textarea data-feld="notiz">${esc(e.notiz || '')}</textarea></label>
     </div>
     <div class="karte"><h2>${t('Hardware-Einstellungen')}${e.pflichtHw ? ' *' : ''} <small class="hinweis">(${t('im Gerät, gelten für beide Kanäle')})</small></h2>
-      ${e.pflichtHw ? `<p class="hinweis">${t('Pflichtangabe: je Einstellung den vorgefundenen Wert (vorher) wählen, bei Änderung zusätzlich nachher.')}</p>` : ''}
+      ${e.pflichtHw ? `<p class="hinweis">${t('Pflichtangabe: je Einstellung den vorgefundenen Wert (vorher) wählen, bei Änderung zusätzlich nachher.')} ${innenNoetig(e) ? t('Ein Foto vom Inneren hilft beim Prüfen, ist aber nicht Pflicht.') : ''}</p>` : ''}
       ${PARAMS_HW.map(([key, lbl, opt, anz]) => { const p = (e.params || {})[key] || {};
         return `<div class="hw${geaendertP(p) ? ' geaendert' : ''}${S.pflichtZeigen && e.pflichtHw && !p.vor && !p.nach ? ' fehlt' : ''}"><div class="hwname">${t(lbl)}${e.pflichtHw ? ' *' : ''}</div>${['vor', 'nach'].map(s => `<div class="zeile"><span class="lbl">${t(s === 'vor' ? 'vorher' : 'nachher')}</span>${opt.map((o, i) =>
           `<button class="chip gross" data-hw="${key}" data-seite="${s}" data-wert="${esc(o)}" aria-pressed="${p[s] === o}">${esc(t(anz ? anz[i] : o))}</button>`).join('')}</div>`).join('')}</div>`; }).join('')}</div>
