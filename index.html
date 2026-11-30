@@ -138,7 +138,7 @@ const EN = {
 };
 let LANG = (navigator.language || '').toLowerCase().startsWith('de') ? 'de' : 'en';
 try { const g = localStorage.getItem('fwf-sprache'); if (g === 'de' || g === 'en') LANG = g; } catch(e){}
-const APP_VERSION = '2026-11-30 10:47 - 7775d0'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
+const APP_VERSION = '2026-11-30 11:11 - 656286'; // setzt werkzeuge\web-paket.ps1 beim Bauen (Datum + Kennung); lokal bleibt der Platzhalter
 const t = s => LANG === 'en' ? (EN[s] ?? s) : s;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
 const $ = (s, el = document) => el.querySelector(s);
@@ -300,19 +300,22 @@ const offenFuerFertig = e => [...hwFehlt(e), ...(innenNoetig(e) && !(e.fotos || 
 // die anderen öffnen sie mit „Status laden“. Gespeichert je Position: { art:'komplett'|'hw', person, zeit }.
 let FREMD = {}; try { FREMD = JSON.parse(ls('fwf-fremd') || '{}') || {}; } catch(e){ FREMD = {}; }
 const eintragErledigt = e => !!kurzname(e) && !offenFuerFertig(e).length && (e.fotos || []).length > 0;
+// Hardware vollständig im Eintrag: Hochpass und Abschaltzeit (vorher oder nachher) und Foto vom Inneren – gilt auch für ältere Einträge
+// ohne Pflichtangaben (Philipp, 2026-11-30: ältere Einträge wurden sonst als erledigt gezeigt, obwohl die Hardware fehlt)
+const hwVollstaendig = e => ['hp', 'jHw'].every(k => { const p = (e.params || {})[k] || {}; return !!(p.vor || p.nach); }) && (e.fotos || []).some(f => f.kat === 'Innenansicht');
 // Status einer Position aus Aufgabenliste, eigenen Einträgen und geteiltem Status: erledigt (hier / von anderen) / Aufnahme fehlt / Hardware fehlt / ok
 function posStatus(a){
   const lok = S.eintraege.filter(e => kurzname(e) === a.k);
-  if (lok.some(e => eintragErledigt(e) && (a.aufnahme || e.aufgabe !== 'hw'))) return { s:'hier', lok };
-  const fr = FREMD[a.k]; if (fr && (a.aufnahme || fr.art !== 'hw')) return { s:'fremd', lok, fr };
-  if (lok.length) return { s:'arbeit', lok };
+  if (lok.some(e => eintragErledigt(e) && (a.aufnahme || e.aufgabe !== 'hw') && (a.hw || hwVollstaendig(e)))) return { s:'hier', lok };
+  const fr = FREMD[a.k]; if (fr && (a.aufnahme || fr.art !== 'hw') && (a.hw || fr.hw === true || (fr.hw == null && fr.art === 'hw'))) return { s:'fremd', lok, fr };
+  if (lok.some(e => e.pflichtHw)) return { s:'arbeit', lok }; // ältere Einträge ohne Hardware: Status bleibt „Aufnahme fehlt“ bzw. „Hardware fehlt“
   return { s:!a.aufnahme ? 'fehlt' : !a.hw ? 'hw' : 'ok', lok };
 }
 const STATUS_TXT = { fehlt:['Aufnahme fehlt', 'rot'], hw:['Hardware fehlt', 'gelb'], ok:['vollständig', 'ok'], arbeit:['in Arbeit (hier)', 'gelb'], hier:['erledigt hier – exportieren', 'ok'], fremd:['erledigt von', 'ok'] };
 const istErledigt = s => s === 'hier' || s === 'fremd';
 // eigene Status-Datei: alle hier erledigten Positionen (ohne Fotos, ohne Messwerte)
 function statusPaket(){
-  const erl = S.eintraege.filter(eintragErledigt).map(e => ({ k:kurzname(e), art:e.aufgabe === 'hw' ? 'hw' : 'komplett', person:e.person || PERSON, zeit:e.zeit || '' }));
+  const erl = S.eintraege.filter(eintragErledigt).map(e => ({ k:kurzname(e), art:e.aufgabe === 'hw' ? 'hw' : 'komplett', hw:hwVollstaendig(e), person:e.person || PERSON, zeit:e.zeit || '' }));
   return { art:'Scanner Check Status', version:1, person:PERSON, geraet:GERAET, stand:new Date().toISOString(), erledigt:erl };
 }
 async function statusTeilen(){
@@ -328,7 +331,9 @@ async function statusTeilen(){
 function statusLaden(j){
   if (!j || j.art !== 'Scanner Check Status') throw new Error(t('keine Status-Datei'));
   let n = 0; for (const x of j.erledigt || []){ if (!x.k) continue; const alt = FREMD[x.k];
-    if (!alt || (x.zeit || '') >= (alt.zeit || '') || (alt.art === 'hw' && x.art === 'komplett')){ FREMD[x.k] = { art:x.art === 'hw' && alt?.art === 'komplett' ? 'komplett' : x.art, person:x.person || j.person || '', zeit:x.zeit || '' }; n++; } }
+    const hw = x.hw ?? (x.art === 'hw'); // ältere Status-Dateien ohne Angabe: Hardware nur bei Art „hw“ als erledigt werten
+    if (!alt || (x.zeit || '') >= (alt.zeit || '') || (alt.art === 'hw' && x.art === 'komplett') || (hw && !alt.hw)){
+      FREMD[x.k] = { art:x.art === 'hw' && alt?.art === 'komplett' ? 'komplett' : x.art, hw:hw || !!alt?.hw, person:x.person || j.person || '', zeit:x.zeit || '' }; n++; } }
   ls('fwf-fremd', JSON.stringify(FREMD)); return n;
 }
 const naechsteKat = e => pflichtFotoFehlt(e) || S.fotoWahl || 'Sonstiges';
@@ -476,6 +481,8 @@ async function aufgabeOeffnen(k){
   if (!PERSON){ toast(t('Bitte zuerst Ihren Namen eintragen.')); S.sicht = 'einst'; return zeichne(); }
   const a = aufgVon(k); if (!a) return; const lok = S.eintraege.filter(e => kurzname(e) === k);
   let e = lok[0];
+  // vorhandener älterer Eintrag ohne Hardware: Hardware und Foto innen jetzt als Pflicht abfragen
+  if (e && !a.hw && !hwVollstaendig(e) && !e.pflichtHw){ e.pflichtHw = true; await speichernJetzt(e); }
   if (!e){ const jetzt = new Date().toISOString();
     e = { id:neueId('E'), person:PERSON, geraet:GERAET, erstellt:jetzt, geaendert:jetzt, exportiert:null, zeit:jetztLokal(), tzMin:-new Date().getTimezoneOffset(),
       unit:a.unit, ebene:a.ebene, position:a.position, typ:a.typ, sensor:a.typ === 'O' ? 'UV' : 'IR', kohle:null, oel:null, signal:null, auff:[], fotos:[], params:{},
